@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CategoryId } from '../data/categories';
 
 export interface UserProfile {
+  userId: string;
   name: string;
   phone: string;
   age: number;
@@ -24,6 +25,7 @@ interface UserStore {
 }
 
 const DEFAULT_PROFILE: UserProfile = {
+  userId: '',
   name: '',
   phone: '',
   age: 0,
@@ -61,7 +63,7 @@ export const useUserStore = create<UserStore>()(
             ...state.profile,
             onboardingComplete: true,
             simVerified: true,
-            simId: generateSimId(),
+            simId: state.profile.simId || generateSimId(),
           },
         })),
 

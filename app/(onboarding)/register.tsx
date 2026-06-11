@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, ScrollView, Platform, KeyboardAvoidingView,
+  StyleSheet, ScrollView, Platform, KeyboardAvoidingView, ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useUserStore } from '../../src/store/userStore';
 import { CITIES } from '../../src/data/cities';
+import { supabase, phoneToEmail } from '../../src/lib/supabase';
 import { colors, radii, spacing, WEB_MAX_WIDTH } from '../../src/theme';
 
 const GENDERS = [
@@ -23,14 +24,18 @@ export default function RegisterScreen() {
   const [age, setAge] = useState('');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('other');
   const [city, setCity] = useState('');
+  const [password, setPassword] = useState('');
   const [showCities, setShowCities] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const isValid =
     name.trim().length >= 2 &&
     phone.replace(/\D/g, '').length === 11 &&
     Number(age) >= 14 &&
     Number(age) <= 99 &&
-    city.length > 0;
+    city.length > 0 &&
+    password.length >= 6;
 
   function handlePhone(val: string) {
     const digits = val.replace(/\D/g, '');
@@ -45,9 +50,38 @@ export default function RegisterScreen() {
     setPhone(formatted);
   }
 
-  function handleNext() {
-    setProfile({ name: name.trim(), phone, age: Number(age), gender, city });
-    router.push('/(onboarding)/sim-verify');
+  async function handleNext() {
+    if (!isValid) return;
+    setLoading(true);
+    setError('');
+
+    const email = phoneToEmail(phone);
+    const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
+
+    if (signUpError) {
+      if (signUpError.message.toLowerCase().includes('already registered') ||
+          signUpError.message.toLowerCase().includes('already been registered')) {
+        setError('Аккаунт с этим номером уже существует.');
+      } else {
+        setError(signUpError.message);
+      }
+      setLoading(false);
+      return;
+    }
+
+    if (data.user) {
+      setProfile({
+        userId: data.user.id,
+        name: name.trim(),
+        phone,
+        age: Number(age),
+        gender,
+        city,
+      });
+      router.push('/(onboarding)/sim-verify');
+    }
+
+    setLoading(false);
   }
 
   return (
@@ -60,8 +94,8 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.container}>
-          <Text style={styles.title}>Расскажите о себе</Text>
-          <Text style={styles.subtitle}>Это поможет подобрать лучшие предложения</Text>
+          <Text style={styles.title}>Создать аккаунт</Text>
+          <Text style={styles.subtitle}>Заполните данные для персональных рекомендаций</Text>
 
           <View style={styles.field}>
             <Text style={styles.label}>Имя</Text>
@@ -141,12 +175,42 @@ export default function RegisterScreen() {
             )}
           </View>
 
+          <View style={styles.field}>
+            <Text style={styles.label}>Пароль</Text>
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              placeholder="Минимум 6 символов"
+              placeholderTextColor={colors.textMuted}
+            />
+          </View>
+
+          {error ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{error}</Text>
+              {error.includes('уже существует') && (
+                <TouchableOpacity onPress={() => router.push('/(onboarding)/login')}>
+                  <Text style={styles.errorLink}>Войти в аккаунт →</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : null}
+
           <TouchableOpacity
-            style={[styles.btn, !isValid && styles.btnDisabled]}
+            style={[styles.btn, (!isValid || loading) && styles.btnDisabled]}
             onPress={handleNext}
-            disabled={!isValid}
+            disabled={!isValid || loading}
           >
-            <Text style={styles.btnText}>Далее</Text>
+            {loading
+              ? <ActivityIndicator color="#fff" />
+              : <Text style={styles.btnText}>Далее</Text>
+            }
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.loginLink} onPress={() => router.push('/(onboarding)/login')}>
+            <Text style={styles.loginLinkText}>Уже есть аккаунт? <Text style={styles.loginLinkBold}>Войти</Text></Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -217,13 +281,27 @@ const styles = StyleSheet.create({
   },
   cityItemText: { fontSize: 14, color: colors.textPrimary },
   cityItemActive: { color: colors.primary, fontWeight: '700' },
+  errorBox: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: radii.md,
+    padding: 12,
+    marginBottom: 16,
+    gap: 6,
+  },
+  errorText: { fontSize: 13, color: colors.danger },
+  errorLink: { fontSize: 13, color: colors.primary, fontWeight: '700' },
   btn: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 8,
+    minHeight: 52,
+    justifyContent: 'center',
   },
   btnDisabled: { opacity: 0.45 },
   btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  loginLink: { alignItems: 'center', paddingVertical: 16 },
+  loginLinkText: { fontSize: 14, color: colors.textSecondary },
+  loginLinkBold: { color: colors.primary, fontWeight: '700' },
 });

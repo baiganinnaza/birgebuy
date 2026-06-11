@@ -15,6 +15,11 @@ export const colors = {
   aliexpress: '#FF4747',
   amazon: '#FF9900',
   temu: '#F97316',
+  ebay: '#E53238',
+  zalando: '#FF6900',
+  asos: '#2D2D2D',
+  taobao: '#FF4000',
+  pinduoduo: '#CC0000',
 
   skeleton: '#E5E7EB',
   skeletonShimmer: '#F3F4F6',

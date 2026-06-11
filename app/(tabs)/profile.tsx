@@ -6,6 +6,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useUserStore } from '../../src/store/userStore';
 import { useGroupStore } from '../../src/store/groupStore';
+import { supabase } from '../../src/lib/supabase';
 import { CATEGORIES } from '../../src/data/categories';
 import { SimBadge } from '../../src/components/SimBadge';
 import { CategoryChip } from '../../src/components/CategoryChip';
@@ -34,28 +35,25 @@ export default function ProfileScreen() {
   const totalSavings = getTotalSavings();
   const selectedCategories = CATEGORIES.filter((c) => profile.interests.includes(c.id));
 
+  async function doReset() {
+    await supabase.auth.signOut();
+    resetUser();
+    resetGroups();
+    router.replace('/(onboarding)/welcome');
+  }
+
   function handleReset() {
     if (Platform.OS === 'web') {
       const ok = window.confirm('Сбросить все данные демо? Это откроет онбординг заново.');
       if (!ok) return;
-      resetUser();
-      resetGroups();
-      router.replace('/(onboarding)/welcome');
+      doReset();
     } else {
       Alert.alert(
         'Сбросить демо',
         'Все данные будут очищены, откроется онбординг.',
         [
           { text: 'Отмена', style: 'cancel' },
-          {
-            text: 'Сбросить',
-            style: 'destructive',
-            onPress: () => {
-              resetUser();
-              resetGroups();
-              router.replace('/(onboarding)/welcome');
-            },
-          },
+          { text: 'Сбросить', style: 'destructive', onPress: doReset },
         ]
       );
     }

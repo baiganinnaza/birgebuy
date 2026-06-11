@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, Image, ScrollView, TouchableOpacity,
-  StyleSheet, Platform,
+  StyleSheet, Platform, Linking, Dimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { PRODUCTS } from '../../src/data/products';
@@ -10,10 +10,17 @@ import { getCurrentPrice, getPriceLadder, formatKZT } from '../../src/logic/pric
 import { GroupProgressBar } from '../../src/components/GroupProgressBar';
 import { colors, radii, shadow, spacing, WEB_MAX_WIDTH } from '../../src/theme';
 
+const SCREEN_W = Math.min(Dimensions.get('window').width, WEB_MAX_WIDTH);
+
 const MARKETPLACE_COLORS: Record<string, string> = {
   AliExpress: colors.aliexpress,
   Amazon: colors.amazon,
   Temu: colors.temu,
+  eBay: colors.ebay,
+  Zalando: colors.zalando,
+  ASOS: colors.asos,
+  Taobao: colors.taobao,
+  Pinduoduo: colors.pinduoduo,
 };
 
 function useCountdown(deadline: string) {
@@ -31,6 +38,12 @@ function useCountdown(deadline: string) {
     return () => clearInterval(id);
   }, [deadline]);
   return text;
+}
+
+function formatCount(n: number): string {
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(0)}K`;
+  return String(n);
 }
 
 export default function ProductScreen() {
@@ -53,6 +66,11 @@ export default function ProductScreen() {
   const participants = group?.currentParticipants ?? 0;
   const pr = getCurrentPrice(product, participants);
   const ladder = getPriceLadder(product);
+  const mpColor = MARKETPLACE_COLORS[product.marketplace] ?? '#888';
+
+  const totalGroupSavings = pr.savingsKZT > 0 && group
+    ? pr.savingsKZT * group.currentParticipants
+    : 0;
 
   return (
     <View style={styles.screen}>
@@ -61,49 +79,61 @@ export default function ProductScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          {/* Image */}
-          <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
-
-          {/* Marketplace badge */}
-          <View style={[styles.marketplaceBadge, { backgroundColor: MARKETPLACE_COLORS[product.marketplace] }]}>
-            <Text style={styles.marketplaceText}>{product.marketplace}</Text>
+          {/* Product image */}
+          <View style={styles.galleryWrap}>
+            <Image
+              source={{ uri: product.image }}
+              style={styles.mainImage}
+              resizeMode="cover"
+            />
+            <View style={[styles.marketplaceBadge, { backgroundColor: mpColor }]}>
+              <Text style={styles.marketplaceText}>{product.marketplace}</Text>
+            </View>
           </View>
 
           <View style={styles.body}>
-            {/* Title */}
+            {/* Title + original */}
             <Text style={styles.title}>{product.title}</Text>
-            {product.titleOriginal && (
-              <Text style={styles.titleOriginal}>
-                {product.titleOriginal} — локализовано с {product.marketplace}
-              </Text>
-            )}
+            <Text style={styles.titleOriginal}>{product.titleOriginal}</Text>
 
-            {/* Rating */}
+            {/* Rating + orders */}
             <View style={styles.ratingRow}>
               <Text style={styles.rating}>⭐ {product.rating}</Text>
-              <Text style={styles.orders}>{product.ordersCount.toLocaleString()} заказов</Text>
+              <Text style={styles.ratingCount}>{formatCount(product.reviewCount)} отзывов</Text>
+              <Text style={styles.sep}>·</Text>
+              <Text style={styles.orders}>{formatCount(product.ordersCount)} заказов</Text>
             </View>
 
             {/* Description */}
             <Text style={styles.description}>{product.description}</Text>
 
             {/* Price ladder */}
-            <Text style={styles.sectionTitle}>Лестница цен</Text>
+            <Text style={styles.sectionTitle}>Лестница скидок</Text>
             <View style={styles.ladder}>
               {ladder.map((step, i) => {
                 const isActive = participants >= step.minParticipants &&
                   (i === ladder.length - 1 || participants < ladder[i + 1].minParticipants);
+                const isOfficial = i > 0 && product.groupDiscount[i - 1]?.isOfficial;
                 return (
                   <View key={i} style={[styles.ladderStep, isActive && styles.ladderStepActive]}>
-                    <Text style={[styles.ladderLabel, isActive && styles.ladderLabelActive]}>
-                      {step.label}
-                    </Text>
-                    <Text style={[styles.ladderPrice, isActive && styles.ladderPriceActive]}>
-                      {formatKZT(step.price)}
-                    </Text>
-                    {step.discountPercent > 0 && (
-                      <Text style={styles.ladderDiscount}>−{step.discountPercent}%</Text>
-                    )}
+                    <View style={styles.ladderLeft}>
+                      <Text style={[styles.ladderLabel, isActive && styles.ladderLabelActive]}>
+                        {step.label}
+                      </Text>
+                      {isOfficial && (
+                        <View style={styles.officialChip}>
+                          <Text style={styles.officialText}>✓ офиц.</Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.ladderRight}>
+                      <Text style={[styles.ladderPrice, isActive && styles.ladderPriceActive]}>
+                        {formatKZT(step.price)}
+                      </Text>
+                      {step.discountPercent > 0 && (
+                        <Text style={styles.ladderDiscount}>−{step.discountPercent}%</Text>
+                      )}
+                    </View>
                   </View>
                 );
               })}
@@ -121,12 +151,12 @@ export default function ProductScreen() {
                   )}
                 </View>
                 <View style={styles.savingsBox}>
-                  <View style={styles.savingsItem}>
-                    <Text style={styles.savingsLabel}>Ваша цена сейчас</Text>
+                  <View style={styles.savingsRow}>
+                    <Text style={styles.savingsLabel}>Цена за 1 шт сейчас</Text>
                     <Text style={styles.savingsValue}>{formatKZT(pr.currentGroupPrice)}</Text>
                   </View>
                   {pr.nextTier && (
-                    <View style={styles.savingsItem}>
+                    <View style={styles.savingsRow}>
                       <Text style={styles.savingsLabel}>При {pr.nextTier.minParticipants}+ участниках</Text>
                       <Text style={[styles.savingsValue, { color: colors.accent }]}>
                         {formatKZT(Math.round(product.priceKZT * (1 - pr.nextTier.discountPercent / 100) / 10) * 10)}
@@ -134,10 +164,20 @@ export default function ProductScreen() {
                     </View>
                   )}
                   {pr.savingsKZT > 0 && (
-                    <View style={styles.savingsItem}>
-                      <Text style={styles.savingsLabel}>Экономия</Text>
-                      <Text style={[styles.savingsValue, { color: colors.accent }]}>
-                        {formatKZT(pr.savingsKZT)}
+                    <View style={styles.savingsRow}>
+                      <Text style={styles.savingsLabel}>Ваша экономия</Text>
+                      <Text style={[styles.savingsValue, { color: colors.accent, fontWeight: '700' }]}>
+                        {formatKZT(pr.savingsKZT)} / шт
+                      </Text>
+                    </View>
+                  )}
+                  {totalGroupSavings > 0 && (
+                    <View style={[styles.savingsRow, styles.totalSavingsRow]}>
+                      <Text style={styles.totalSavingsLabel}>
+                        💰 Вся группа ({group.currentParticipants} чел) экономит
+                      </Text>
+                      <Text style={styles.totalSavingsValue}>
+                        {formatKZT(totalGroupSavings)}
                       </Text>
                     </View>
                   )}
@@ -145,9 +185,19 @@ export default function ProductScreen() {
               </View>
             )}
 
+            {/* Open on marketplace */}
+            <TouchableOpacity
+              style={[styles.mpBtn, { borderColor: mpColor }]}
+              onPress={() => Linking.openURL(product.originalUrl)}
+            >
+              <Text style={[styles.mpBtnText, { color: mpColor }]}>
+                Открыть на {product.marketplace} ↗
+              </Text>
+            </TouchableOpacity>
+
             {/* Payment */}
             <View style={styles.paymentBlock}>
-              <Text style={styles.sectionTitle}>Способы оплаты</Text>
+              <Text style={styles.sectionTitle}>Оплата</Text>
               <View style={styles.paymentRow}>
                 {['Kaspi', 'Halyk', 'Карта'].map((p) => (
                   <View key={p} style={styles.paymentChip}>
@@ -155,7 +205,7 @@ export default function ProductScreen() {
                   </View>
                 ))}
               </View>
-              <Text style={styles.paymentNote}>Оплата спишется только после сбора партии</Text>
+              <Text style={styles.paymentNote}>Средства списываются только после сбора всей партии</Text>
             </View>
           </View>
         </View>
@@ -170,11 +220,16 @@ export default function ProductScreen() {
             disabled={!group}
           >
             <Text style={styles.btnPrimaryText}>
-              {group ? 'Присоединиться к группе' : 'Нет активной группы'}
+              {group
+                ? `Присоединиться · ${formatKZT(pr.currentGroupPrice)}`
+                : 'Нет активной группы'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.btnSecondary}>
-            <Text style={styles.btnSecondaryText}>Купить отдельно</Text>
+          <TouchableOpacity
+            style={styles.btnSecondary}
+            onPress={() => Linking.openURL(product.originalUrl)}
+          >
+            <Text style={styles.btnSecondaryText}>Купить отдельно за {formatKZT(product.priceKZT)}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -191,10 +246,11 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     alignItems: Platform.OS === 'web' ? 'center' : undefined,
-    paddingBottom: 120,
+    paddingBottom: 140,
   },
   container: { width: '100%', maxWidth: WEB_MAX_WIDTH },
-  image: { width: '100%', height: 280 },
+  galleryWrap: { position: 'relative' },
+  mainImage: { width: '100%', height: 280 },
   marketplaceBadge: {
     position: 'absolute',
     top: 16,
@@ -206,10 +262,12 @@ const styles = StyleSheet.create({
   marketplaceText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   body: { padding: spacing.lg },
   title: { fontSize: 20, fontWeight: '800', color: colors.textPrimary, marginBottom: 4, lineHeight: 28 },
-  titleOriginal: { fontSize: 12, color: colors.textMuted, marginBottom: 12 },
-  ratingRow: { flexDirection: 'row', gap: 12, marginBottom: 12, alignItems: 'center' },
-  rating: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  orders: { fontSize: 13, color: colors.textSecondary },
+  titleOriginal: { fontSize: 11, color: colors.textMuted, marginBottom: 10 },
+  ratingRow: { flexDirection: 'row', gap: 6, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' },
+  rating: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  ratingCount: { fontSize: 12, color: colors.textSecondary },
+  sep: { fontSize: 12, color: colors.textMuted },
+  orders: { fontSize: 12, color: colors.textSecondary },
   description: { fontSize: 14, color: colors.textSecondary, lineHeight: 22, marginBottom: 20 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary, marginBottom: 12 },
   ladder: { gap: 8, marginBottom: 20 },
@@ -227,27 +285,56 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryLight,
     borderColor: colors.primary,
   },
-  ladderLabel: { fontSize: 14, fontWeight: '600', color: colors.textSecondary, flex: 1 },
+  ladderLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ladderRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ladderLabel: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
   ladderLabelActive: { color: colors.primary },
+  officialChip: {
+    backgroundColor: '#FFF7ED',
+    borderRadius: radii.full,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: '#F97316',
+  },
+  officialText: { fontSize: 9, fontWeight: '700', color: '#EA580C' },
   ladderPrice: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
   ladderPriceActive: { color: colors.primary },
-  ladderDiscount: { fontSize: 12, color: colors.accent, fontWeight: '700', marginLeft: 8 },
+  ladderDiscount: { fontSize: 12, color: colors.accent, fontWeight: '700' },
   groupBlock: {
     backgroundColor: colors.card,
     borderRadius: radii.lg,
     padding: spacing.md,
-    marginBottom: 20,
+    marginBottom: 16,
     ...shadow.card,
   },
   groupMeta: { flexDirection: 'row', gap: 16, marginTop: 10, marginBottom: 12 },
   groupDeadline: { fontSize: 12, color: colors.textSecondary },
   groupCity: { fontSize: 12, color: colors.textSecondary },
   savingsBox: { gap: 8, marginTop: 4 },
-  savingsItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  savingsLabel: { fontSize: 13, color: colors.textSecondary },
-  savingsValue: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  savingsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  savingsLabel: { fontSize: 13, color: colors.textSecondary, flex: 1 },
+  savingsValue: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  totalSavingsRow: {
+    backgroundColor: colors.accentLight,
+    borderRadius: radii.sm,
+    padding: 10,
+    marginTop: 4,
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  totalSavingsLabel: { fontSize: 12, color: colors.accent, fontWeight: '600', flex: 1 },
+  totalSavingsValue: { fontSize: 16, fontWeight: '800', color: colors.accent },
+  mpBtn: {
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  mpBtnText: { fontSize: 14, fontWeight: '700' },
   paymentBlock: { marginBottom: 20 },
-  paymentRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  paymentRow: { flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
   paymentChip: {
     backgroundColor: colors.card,
     borderRadius: radii.full,
@@ -282,13 +369,13 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
   },
-  btnPrimaryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   btnSecondary: {
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.border,
     borderRadius: radii.lg,
-    paddingVertical: 12,
+    paddingVertical: 11,
     alignItems: 'center',
   },
-  btnSecondaryText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
+  btnSecondaryText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
 });

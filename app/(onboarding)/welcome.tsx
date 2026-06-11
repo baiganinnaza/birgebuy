@@ -33,13 +33,23 @@ export default function WelcomeScreen() {
           ))}
         </View>
 
-        <TouchableOpacity
-          style={styles.btn}
-          onPress={() => router.push('/(onboarding)/register')}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.btnText}>Начать</Text>
-        </TouchableOpacity>
+        <View style={styles.btnGroup}>
+          <TouchableOpacity
+            style={styles.btn}
+            onPress={() => router.push('/(onboarding)/register')}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.btnText}>Создать аккаунт</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.btnSecondary}
+            onPress={() => router.push('/(onboarding)/login')}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.btnSecondaryText}>Войти</Text>
+          </TouchableOpacity>
+        </View>
 
         <Text style={styles.hint}>Бесплатно · Без регистрации карты</Text>
       </View>
@@ -108,15 +118,31 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: '500',
   },
+  btnGroup: {
+    gap: 12,
+    marginTop: spacing.xl,
+  },
   btn: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
     paddingVertical: 16,
     alignItems: 'center',
-    marginTop: spacing.xl,
   },
   btnText: {
     color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  btnSecondary: {
+    borderRadius: radii.lg,
+    paddingVertical: 16,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: 'transparent',
+  },
+  btnSecondaryText: {
+    color: colors.primary,
     fontSize: 18,
     fontWeight: '700',
   },

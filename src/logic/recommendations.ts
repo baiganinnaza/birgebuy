@@ -48,7 +48,7 @@ export function scoreProduct(
   }
 
   // popularity
-  const maxOrders = 52000;
+  const maxOrders = 234000;
   score += 1.0 * (product.ordersCount / maxOrders);
 
   // city bonus
