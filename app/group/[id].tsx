@@ -16,22 +16,27 @@ import { getCurrentPrice, formatKZT } from '../../src/logic/pricing';
 import { GroupProgressBar } from '../../src/components/GroupProgressBar';
 import { SimBadge } from '../../src/components/SimBadge';
 import { colors, radii, shadow, spacing, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
+
+const CONFETTI_EMOJIS: Array<{ name: string; size: number; left: string; top: string }> = [
+  { name: 'party',       size: 36, left: '10%', top: '10%' },
+  { name: 'sparkles',    size: 28, left: '25%', top: '20%' },
+  { name: 'confetti',    size: 32, left: '40%', top: '8%'  },
+  { name: 'purpleHeart', size: 24, left: '55%', top: '25%' },
+  { name: 'bags',        size: 38, left: '70%', top: '12%' },
+  { name: 'moneybag',    size: 30, left: '85%', top: '22%' },
+];
 
 function Confetti() {
-  const emojis = ['🎉', '✨', '🎊', '💜', '🛍️', '💰'];
   return (
     <View style={confettiStyles.overlay} pointerEvents="none">
-      {emojis.map((e, i) => (
-        <Text
+      {CONFETTI_EMOJIS.map((e, i) => (
+        <Emoji
           key={i}
-          style={[confettiStyles.emoji, {
-            left: `${10 + i * 15}%` as any,
-            top: `${10 + (i % 3) * 20}%` as any,
-            fontSize: 28 + (i % 3) * 10,
-          }]}
-        >
-          {e}
-        </Text>
+          name={e.name}
+          size={e.size}
+          style={{ position: 'absolute', left: e.left as any, top: e.top as any }}
+        />
       ))}
     </View>
   );
@@ -42,9 +47,6 @@ const confettiStyles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: 100,
     pointerEvents: 'none',
-  },
-  emoji: {
-    position: 'absolute',
   },
 });
 
@@ -125,7 +127,7 @@ export default function GroupScreen() {
           {/* Collected state */}
           {(collected || isCollected) && (
             <Animated.View style={[styles.collectedBanner, successStyle]}>
-              <Text style={styles.collectedEmoji}>🎉</Text>
+              <Emoji name="party" size={32} style={styles.collectedEmoji} />
               <Text style={styles.collectedTitle}>Партия собрана!</Text>
               <Text style={styles.collectedPrice}>
                 Новая цена: {formatKZT(pr.currentGroupPrice)}
@@ -148,7 +150,10 @@ export default function GroupScreen() {
               min={group.minParticipants}
               height={12}
             />
-            <Text style={styles.timer}>⏱ До конца: {countdown}</Text>
+            <View style={styles.timerRow}>
+              <Emoji name="stopwatch" size={14} />
+              <Text style={styles.timer}>До конца: {countdown}</Text>
+            </View>
           </View>
 
           {/* Economics */}
@@ -208,9 +213,10 @@ export default function GroupScreen() {
 
           {/* Simulator */}
           <TouchableOpacity style={styles.simulatorBtn} onPress={handleSimulate}>
-            <Text style={styles.simulatorText}>
-              👥 Симулировать присоединение участника
-            </Text>
+            <View style={styles.simulatorInner}>
+              <Emoji name="people" size={16} />
+              <Text style={styles.simulatorText}>Симулировать присоединение участника</Text>
+            </View>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -235,7 +241,10 @@ export default function GroupScreen() {
           <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>Подтверждение вступления</Text>
             <View style={styles.modalEsim}>
-              <Text style={styles.modalEsimText}>✅ Подтверждено через eSIM ✓</Text>
+              <View style={styles.modalEsimInner}>
+                <Emoji name="check" size={16} />
+                <Text style={styles.modalEsimText}>Подтверждено через eSIM</Text>
+              </View>
             </View>
             <Text style={styles.modalNote}>
               Оплата спишется только после сбора партии.{'\n'}
@@ -281,7 +290,7 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     ...shadow.card,
   },
-  collectedEmoji: { fontSize: 40, marginBottom: 8 },
+  collectedEmoji: { marginBottom: 8 },
   collectedTitle: { fontSize: 22, fontWeight: '800', color: colors.accent, marginBottom: 4 },
   collectedPrice: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
   collectedSavings: { fontSize: 14, color: colors.accent, marginTop: 4 },
@@ -299,7 +308,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     ...shadow.card,
   },
-  timer: { fontSize: 12, color: colors.textSecondary, marginTop: 8, textAlign: 'right' },
+  timerRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8, justifyContent: 'flex-end' },
+  timer: { fontSize: 12, color: colors.textSecondary },
   economicsCard: {
     backgroundColor: colors.card,
     borderRadius: radii.lg,
@@ -360,6 +370,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     marginBottom: 24,
   },
+  simulatorInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   simulatorText: { fontSize: 13, color: colors.primary, fontWeight: '600' },
   bottomBar: {
     position: 'absolute',
@@ -407,6 +418,7 @@ const styles = StyleSheet.create({
     padding: 12,
     alignItems: 'center',
   },
+  modalEsimInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   modalEsimText: { fontSize: 14, fontWeight: '700', color: colors.accent },
   modalNote: {
     fontSize: 13,

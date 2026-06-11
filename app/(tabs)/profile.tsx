@@ -8,19 +8,9 @@ import { useUserStore } from '../../src/store/userStore';
 import { useGroupStore } from '../../src/store/groupStore';
 import { supabase } from '../../src/lib/supabase';
 import { CATEGORIES } from '../../src/data/categories';
-import { SimBadge } from '../../src/components/SimBadge';
-import { CategoryChip } from '../../src/components/CategoryChip';
 import { formatKZT } from '../../src/logic/pricing';
-import { colors, radii, shadow, spacing, WEB_MAX_WIDTH } from '../../src/theme';
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
-}
+import { colors, radii, spacing, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -59,59 +49,81 @@ export default function ProfileScreen() {
     }
   }
 
+  const genderLabel =
+    profile.gender === 'male' ? 'Мужской' :
+    profile.gender === 'female' ? 'Женский' : 'Другой';
+
   return (
     <View style={styles.screen}>
+      <View style={styles.topbar}>
+        <Text style={styles.topbarTitle}>Профиль</Text>
+      </View>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          <Text style={styles.pageTitle}>Профиль</Text>
-
-          {/* Avatar */}
-          <View style={styles.avatarSection}>
+          {/* Profile hero */}
+          <View style={styles.profileHero}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initials}</Text>
             </View>
-            <View style={styles.avatarInfo}>
+            <View style={styles.profileInfo}>
               <View style={styles.nameRow}>
                 <Text style={styles.name}>{profile.name || 'Имя не указано'}</Text>
-                {profile.simVerified && <SimBadge />}
+                {profile.simVerified && (
+                  <View style={styles.esimBadge}>
+                    <Text style={styles.esimBadgeText}>eSIM ✓</Text>
+                  </View>
+                )}
               </View>
-              <Text style={styles.city}>📍 {profile.city || 'Город не указан'}</Text>
+              <View style={styles.locRow}>
+                <Emoji name="pin" size={13} />
+                <Text style={styles.loc}>{profile.city || 'Город не указан'}</Text>
+              </View>
             </View>
           </View>
 
           {/* Savings */}
-          <View style={[styles.card, styles.savingsCard]}>
+          <View style={styles.savingsCard}>
             <Text style={styles.savingsLabel}>Сэкономлено с BirgeBuy</Text>
             <Text style={styles.savingsAmount}>{formatKZT(totalSavings)}</Text>
           </View>
 
-          {/* Info */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Личные данные</Text>
-            <InfoRow label="Телефон" value={profile.phone || '—'} />
-            <InfoRow label="Возраст" value={profile.age ? `${profile.age} лет` : '—'} />
-            <InfoRow
-              label="Пол"
-              value={
-                profile.gender === 'male' ? 'Мужской' :
-                profile.gender === 'female' ? 'Женский' : 'Другой'
-              }
-            />
-            <InfoRow
-              label="Бюджет"
-              value={profile.budgetKZT > 0 ? formatKZT(profile.budgetKZT) : 'Без ограничений'}
-            />
+          {/* Personal info */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Личные данные</Text>
+            <View style={styles.infoCard}>
+              <View style={styles.infoRow}>
+                <Text style={styles.infoKey}>Телефон</Text>
+                <Text style={styles.infoVal}>{profile.phone || '—'}</Text>
+              </View>
+              <View style={styles.infoRow}>
+                <Text style={styles.infoKey}>Возраст</Text>
+                <Text style={styles.infoVal}>{profile.age ? `${profile.age} лет` : '—'}</Text>
+              </View>
+              <View style={styles.infoRow}>
+                <Text style={styles.infoKey}>Пол</Text>
+                <Text style={styles.infoVal}>{genderLabel}</Text>
+              </View>
+              <View style={[styles.infoRow, styles.infoRowLast]}>
+                <Text style={styles.infoKey}>Бюджет</Text>
+                <Text style={styles.infoVal}>
+                  {profile.budgetKZT > 0 ? formatKZT(profile.budgetKZT) : 'Без ограничений'}
+                </Text>
+              </View>
+            </View>
           </View>
 
           {/* Interests */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Интересы</Text>
-            <View style={styles.chips}>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Интересы</Text>
+            <View style={styles.chipsCard}>
               {selectedCategories.map((cat) => (
-                <CategoryChip key={cat.id} category={cat} selected />
+                <View key={cat.id} style={styles.chip}>
+                  <Emoji name={cat.emoji} size={14} />
+                  <Text style={styles.chipText}>{cat.label}</Text>
+                </View>
               ))}
               {selectedCategories.length === 0 && (
                 <Text style={styles.emptyText}>Интересы не выбраны</Text>
@@ -119,36 +131,45 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* eSIM Security */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>🔐 Безопасность</Text>
-            <View style={styles.simRow}>
-              <View>
-                <Text style={styles.simStatus}>
-                  Статус eSIM: {profile.simVerified ? '✅ Подтверждено' : '⏳ Не подтверждено'}
-                </Text>
-                {profile.simId ? (
-                  <Text style={styles.simId}>{profile.simId}</Text>
-                ) : null}
-              </View>
-              {profile.simVerified && <SimBadge />}
+          {/* Security */}
+          <View style={styles.section}>
+            <View style={styles.sectionTitleRow}>
+              <Emoji name="lock" size={15} />
+              <Text style={styles.sectionTitle}>Безопасность</Text>
             </View>
-            {profile.simVerified && (
-              <>
-                <InfoRow label="Устройство" value="Текущее устройство" />
-                <TouchableOpacity style={styles.conceptBtn}>
-                  <Text style={styles.conceptBtnText}>
-                    Перенести профиль на новое устройство
-                    <Text style={styles.conceptTag}> (концепт)</Text>
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
+            <View style={styles.securityCard}>
+              <View style={styles.securityRow}>
+                <Text style={styles.securityKey}>Статус eSIM:</Text>
+                <View style={styles.securityValRow}>
+                  <View style={styles.securityValRow2}>
+                    <Emoji name={profile.simVerified ? 'check' : 'hourglass'} size={14} />
+                    <Text style={styles.securityVal}>
+                      {profile.simVerified ? 'Подтверждено' : 'Не подтверждено'}
+                    </Text>
+                  </View>
+                  {profile.simVerified && (
+                    <View style={styles.esimBadge}>
+                      <Text style={styles.esimBadgeText}>eSIM ✓</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+              {profile.simId && (
+                <Text style={styles.esimId}>{profile.simId}</Text>
+              )}
+              <View style={[styles.securityRow, { marginTop: 8 }]}>
+                <Text style={styles.securityKey}>Устройство</Text>
+                <Text style={styles.securityVal}>Текущее устройство</Text>
+              </View>
+            </View>
           </View>
 
           {/* Reset */}
           <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
-            <Text style={styles.resetBtnText}>🔄 Сбросить демо</Text>
+            <View style={styles.resetBtnInner}>
+              <Emoji name="refresh" size={16} />
+              <Text style={styles.resetBtnText}>Сбросить демо</Text>
+            </View>
           </TouchableOpacity>
           <Text style={styles.resetHint}>Откроет онбординг заново для повторной демонстрации</Text>
         </View>
@@ -163,6 +184,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     alignItems: Platform.OS === 'web' ? 'center' : undefined,
   },
+  topbar: {
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingTop: Platform.OS === 'web' ? 8 : 52,
+    paddingBottom: 14,
+    paddingHorizontal: spacing.lg,
+    alignItems: Platform.OS === 'web' ? 'center' : undefined,
+    width: '100%',
+  },
+  topbarTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    width: '100%',
+    maxWidth: WEB_MAX_WIDTH,
+  },
   scroll: {
     flexGrow: 1,
     alignItems: Platform.OS === 'web' ? 'center' : undefined,
@@ -171,84 +209,143 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     maxWidth: WEB_MAX_WIDTH,
+  },
+
+  profileHero: {
+    backgroundColor: colors.card,
     paddingHorizontal: spacing.lg,
-  },
-  pageTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    paddingTop: Platform.OS === 'web' ? 24 : 60,
-    marginBottom: 20,
-  },
-  avatarSection: {
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    marginBottom: 16,
+    gap: 14,
   },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: '#fff', fontSize: 24, fontWeight: '800' },
-  avatarInfo: { flex: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  name: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
-  city: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    marginBottom: 12,
-    ...shadow.card,
+  avatarText: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  profileInfo: { flex: 1 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
+  esimBadge: {
+    backgroundColor: colors.accentLight,
+    borderRadius: radii.xs,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.accent,
   },
+  esimBadgeText: { fontSize: 10, fontWeight: '800', color: colors.accent },
+  locRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  loc: { fontSize: 12, color: colors.textMuted },
+
   savingsCard: {
+    margin: 12,
+    marginHorizontal: spacing.lg,
     backgroundColor: colors.accentLight,
     borderWidth: 1.5,
     borderColor: colors.accent,
+    borderRadius: radii.md,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
     alignItems: 'center',
-    paddingVertical: 20,
   },
-  savingsLabel: { fontSize: 13, color: colors.accent, fontWeight: '600', marginBottom: 4 },
-  savingsAmount: { fontSize: 28, fontWeight: '800', color: colors.accent },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginBottom: 12 },
+  savingsLabel: { fontSize: 12, color: colors.accent, fontWeight: '700', marginBottom: 4 },
+  savingsAmount: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
+
+  section: { marginBottom: 2 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  infoCard: {
+    backgroundColor: colors.card,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  infoLabel: { fontSize: 13, color: colors.textSecondary },
-  infoValue: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
-  emptyText: { fontSize: 13, color: colors.textMuted },
-  simRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
-  simStatus: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  simId: { fontSize: 11, color: colors.textMuted, fontFamily: 'monospace', marginTop: 2 },
-  conceptBtn: {
-    marginTop: 8,
-    paddingVertical: 10,
-    borderRadius: radii.md,
-    borderWidth: 1,
+  infoRowLast: { borderBottomWidth: 0 },
+  infoKey: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
+  infoVal: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+
+  chipsCard: {
+    backgroundColor: colors.card,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  conceptBtnText: { fontSize: 13, color: colors.textSecondary },
-  conceptTag: { fontSize: 11, color: colors.textMuted },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.primaryLight,
+    borderRadius: radii.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+  },
+  chipText: { fontSize: 12, fontWeight: '700', color: colors.primary },
+  emptyText: { fontSize: 13, color: colors.textMuted },
+
+  securityCard: {
+    backgroundColor: colors.card,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+  },
+  securityRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  securityKey: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
+  securityValRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  securityValRow2: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  securityVal: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  esimId: { fontSize: 11, color: colors.textMuted, marginTop: 2, fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace' },
+
   resetBtn: {
+    marginHorizontal: spacing.lg,
+    marginTop: 20,
     backgroundColor: '#FEE2E2',
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 8,
     borderWidth: 1,
     borderColor: '#FECACA',
   },
+  resetBtnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   resetBtnText: { color: colors.danger, fontSize: 15, fontWeight: '700' },
-  resetHint: { fontSize: 11, color: colors.textMuted, textAlign: 'center', marginTop: 6 },
+  resetHint: { fontSize: 11, color: colors.textMuted, textAlign: 'center', marginTop: 6, marginBottom: 16 },
 });

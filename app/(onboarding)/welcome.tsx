@@ -1,65 +1,93 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radii, WEB_MAX_WIDTH } from '../../src/theme';
+import { colors, spacing, radii, typography, shadow, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
 
-const BULLETS = [
-  { emoji: '🛒', text: 'Объединяйтесь с другими покупателями для оптовых цен' },
-  { emoji: '💰', text: 'Экономьте до 40% на товарах с AliExpress, Amazon, Temu' },
-  { emoji: '🔐', text: 'Безопасная идентификация через eSIM вашего телефона' },
-];
+const VALUES = [
+  { name: 'cart',     text: 'Объединяйтесь с другими покупателями для оптовых цен' },
+  { name: 'moneybag', text: 'Экономьте до 40% на товарах с AliExpress, Amazon, Temu' },
+  { name: 'lock',     text: 'Безопасная идентификация через eSIM вашего телефона' },
+] as const;
+
+const DIAMOND_COUNT = 13;
 
 export default function WelcomeScreen() {
   const router = useRouter();
 
   return (
-    <LinearGradient colors={['#EDE9FF', '#F7F7FB', '#FFFFFF']} style={styles.gradient}>
+    <View style={styles.screen}>
       <View style={styles.container}>
-        <View style={styles.logoWrap}>
-          <View style={styles.logoCircle}>
-            <Text style={styles.logoEmoji}>🛍️</Text>
-          </View>
-          <Text style={styles.logoText}>BirgeBuy</Text>
-          <Text style={styles.tagline}>Покупайте вместе — платите меньше</Text>
+
+        {/* ── Brand wordmark ── */}
+        <View style={styles.brand}>
+          <Text style={styles.brandName}>BirgeBuy</Text>
+          <Text style={styles.brandSub}>бірге — вместе</Text>
         </View>
 
-        <View style={styles.bullets}>
-          {BULLETS.map((b, i) => (
-            <View key={i} style={styles.bullet}>
-              <Text style={styles.bulletEmoji}>{b.emoji}</Text>
-              <Text style={styles.bulletText}>{b.text}</Text>
-            </View>
+        {/* ── Hero title ── */}
+        <View style={styles.heroWrap}>
+          <Text style={styles.heroText}>
+            {'Покупайте '}
+            <Text style={styles.heroAccent}>вместе</Text>
+            {' —\nплатите меньше'}
+          </Text>
+        </View>
+
+        {/* ── Values list ── */}
+        <View style={styles.values}>
+          <View style={styles.divider} />
+          {VALUES.map((v, i) => (
+            <React.Fragment key={i}>
+              <View style={styles.valueRow}>
+                <Emoji name={v.name} size={24} style={styles.valueEmoji} />
+                <Text style={styles.valueText}>{v.text}</Text>
+              </View>
+              <View style={styles.divider} />
+            </React.Fragment>
           ))}
         </View>
 
-        <View style={styles.btnGroup}>
-          <TouchableOpacity
-            style={styles.btn}
-            onPress={() => router.push('/(onboarding)/register')}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.btnText}>Создать аккаунт</Text>
-          </TouchableOpacity>
+        {/* ── Spacer ── */}
+        <View style={styles.spacer} />
 
-          <TouchableOpacity
-            style={styles.btnSecondary}
-            onPress={() => router.push('/(onboarding)/login')}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.btnSecondaryText}>Войти</Text>
-          </TouchableOpacity>
+        {/* ── KZ ornament ── */}
+        <View style={styles.ornamentRow}>
+          {Array.from({ length: DIAMOND_COUNT }, (_, i) => (
+            <View key={i} style={styles.diamond} />
+          ))}
         </View>
 
-        <Text style={styles.hint}>Бесплатно · Без регистрации карты</Text>
+        {/* ── Actions ── */}
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={styles.btnPrimary}
+            onPress={() => router.push('/(onboarding)/register')}
+            activeOpacity={0.82}
+          >
+            <Text style={styles.btnPrimaryText}>Зарегистрироваться</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.btnGhost}
+            onPress={() => router.push('/(onboarding)/login')}
+            activeOpacity={0.82}
+          >
+            <Text style={styles.btnGhostText}>Войти</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.footerNote}>Бесплатно · Без регистрации карты</Text>
+        </View>
+
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: {
+  screen: {
     flex: 1,
+    backgroundColor: colors.background,
     alignItems: Platform.OS === 'web' ? 'center' : undefined,
   },
   container: {
@@ -67,89 +95,114 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: WEB_MAX_WIDTH,
     paddingHorizontal: spacing.xl,
-    paddingTop: 80,
+    paddingTop: 64,
     paddingBottom: 40,
-    justifyContent: 'space-between',
   },
-  logoWrap: {
-    alignItems: 'center',
-    marginBottom: spacing.xl,
+
+  // Brand
+  brand: {
+    marginBottom: 0,
   },
-  logoCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  logoEmoji: { fontSize: 44 },
-  logoText: {
+  brandName: {
+    fontFamily: 'Spectral_700Bold',
     fontSize: 32,
-    fontWeight: '800',
     color: colors.primary,
-    letterSpacing: -1,
+    letterSpacing: -0.5,
   },
-  tagline: {
-    fontSize: 16,
-    color: colors.textSecondary,
-    marginTop: 8,
-    textAlign: 'center',
+  brandSub: {
+    ...typography.caption,
+    marginTop: 2,
   },
-  bullets: {
-    gap: 16,
-    flex: 1,
-    justifyContent: 'center',
+
+  // Hero
+  heroWrap: {
+    marginTop: 32,
+    marginBottom: 28,
   },
-  bullet: {
+  heroText: {
+    ...typography.hero,
+  },
+  heroAccent: {
+    color: colors.primary,
+  },
+
+  // Values
+  values: {
+    marginBottom: 0,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+  },
+  valueRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: '#fff',
-    borderRadius: radii.lg,
-    padding: spacing.md,
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
   },
-  bulletEmoji: { fontSize: 24 },
-  bulletText: {
+  valueEmoji: {
+    flexShrink: 0,
+  },
+  valueText: {
+    ...typography.bodyMuted,
     flex: 1,
-    fontSize: 15,
-    color: colors.textPrimary,
-    lineHeight: 22,
-    fontWeight: '500',
   },
-  btnGroup: {
-    gap: 12,
-    marginTop: spacing.xl,
+
+  // Spacer
+  spacer: { flex: 1 },
+
+  // KZ ornament — row of tiny rotated diamonds
+  ornamentRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 7,
+    marginBottom: 20,
   },
-  btn: {
+  diamond: {
+    width: 6,
+    height: 6,
+    backgroundColor: colors.gold,
+    opacity: 0.45,
+    transform: [{ rotate: '45deg' }],
+  },
+
+  // Actions
+  actions: {
+    gap: 0,
+  },
+  btnPrimary: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
-    paddingVertical: 16,
+    paddingVertical: 17,
     alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
   },
-  btnText: {
+  btnPrimaryText: {
+    fontFamily: 'GolosText_600SemiBold',
+    fontSize: 16,
     color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
+    letterSpacing: 0.2,
   },
-  btnSecondary: {
+  btnGhost: {
     borderRadius: radii.lg,
-    paddingVertical: 16,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingVertical: 15,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: colors.primary,
-    backgroundColor: 'transparent',
+    justifyContent: 'center',
+    marginTop: 10,
   },
-  btnSecondaryText: {
-    color: colors.primary,
-    fontSize: 18,
-    fontWeight: '700',
+  btnGhostText: {
+    fontFamily: 'GolosText_600SemiBold',
+    fontSize: 16,
+    color: colors.textPrimary,
   },
-  hint: {
+  footerNote: {
+    ...typography.caption,
     textAlign: 'center',
-    color: colors.textMuted,
-    fontSize: 12,
     marginTop: 12,
   },
 });

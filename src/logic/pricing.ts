@@ -18,10 +18,12 @@ export interface PriceLadderStep {
 }
 
 export function formatKZT(amount: number): string {
+  //   = narrow no-break space (thousands separator)
+  //   before the symbol so "12 990 ₸" never wraps across lines
   return (
     amount
       .toFixed(0)
-      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₸'
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₸'
   );
 }
 

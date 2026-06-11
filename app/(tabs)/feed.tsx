@@ -9,13 +9,16 @@ import { PRODUCTS } from '../../src/data/products';
 import { buildFeedSections, ScoredProduct } from '../../src/logic/recommendations';
 import { ProductCard } from '../../src/components/ProductCard';
 import { ProductCardSkeleton } from '../../src/components/Skeleton';
-import { colors, spacing, WEB_MAX_WIDTH } from '../../src/theme';
+import { colors, spacing, radii, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
 
 function Section({ title, items }: { title: string; items: ScoredProduct[] }) {
   if (items.length === 0) return null;
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+      </View>
       {items.map((item) => (
         <ProductCard key={item.product.id} item={item} />
       ))}
@@ -48,6 +51,10 @@ export default function FeedScreen() {
     noise
   );
 
+  const initials = profile.name
+    ? profile.name.slice(0, 1).toUpperCase()
+    : '?';
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -56,13 +63,19 @@ export default function FeedScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          <View style={styles.header}>
+          <View style={styles.greet}>
+            <View style={styles.greetAvatar}>
+              <Text style={styles.greetAvatarText}>{initials}</Text>
+            </View>
             <View>
-              <Text style={styles.greeting}>
-                Привет, {profile.name || 'покупатель'}! 👋
+              <Text style={styles.greetName}>
+                Привет, {profile.name || 'покупатель'}
               </Text>
               {profile.city ? (
-                <Text style={styles.cityBadgeText}>📍 {profile.city}</Text>
+                <View style={styles.greetLocRow}>
+                  <Emoji name="pin" size={13} />
+                  <Text style={styles.greetLoc}>{profile.city}</Text>
+                </View>
               ) : null}
             </View>
           </View>
@@ -75,9 +88,9 @@ export default function FeedScreen() {
             </>
           ) : (
             <>
-              <Section title="⭐ Подобрано для вас" items={forYou} />
-              <Section title="🔥 Горячие группы рядом" items={hotNearby} />
-              <Section title="⚡ Почти собраны" items={almostReady} />
+              <Section title="Подобрано для вас" items={forYou} />
+              <Section title="Горячие группы рядом" items={hotNearby} />
+              <Section title="Почти собраны" items={almostReady} />
             </>
           )}
         </View>
@@ -102,29 +115,54 @@ const styles = StyleSheet.create({
     maxWidth: WEB_MAX_WIDTH,
     paddingHorizontal: spacing.lg,
   },
-  header: {
-    paddingTop: Platform.OS === 'web' ? 24 : 60,
-    paddingBottom: 16,
+  greet: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: 12,
+    paddingTop: Platform.OS === 'web' ? 20 : 56,
+    paddingBottom: 4,
+    marginBottom: 4,
   },
-  greeting: {
+  greetAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  greetAvatarText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  greetName: {
     fontSize: 22,
     fontWeight: '800',
     color: colors.textPrimary,
+    letterSpacing: -0.4,
   },
-  cityBadgeText: {
+  greetLocRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+  },
+  greetLoc: {
     fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 4,
+    color: colors.textMuted,
   },
   section: { marginBottom: 8 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 22,
+    marginBottom: 12,
+  },
   sectionTitle: {
     fontSize: 17,
     fontWeight: '800',
     color: colors.textPrimary,
-    marginBottom: 12,
-    marginTop: 8,
   },
 });

@@ -20,7 +20,7 @@ export default function RegisterScreen() {
   const setProfile = useUserStore((s) => s.setProfile);
 
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('+7 ');
+  const [phone, setPhone] = useState('+7');
   const [age, setAge] = useState('');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('other');
   const [city, setCity] = useState('');
@@ -39,13 +39,13 @@ export default function RegisterScreen() {
 
   function handlePhone(val: string) {
     const digits = val.replace(/\D/g, '');
-    let formatted = '+7 ';
+    let formatted = '+7';
     if (digits.length > 1) {
       const rest = digits.slice(1);
-      if (rest.length <= 3) formatted += rest;
-      else if (rest.length <= 6) formatted += `${rest.slice(0, 3)} ${rest.slice(3)}`;
-      else if (rest.length <= 8) formatted += `${rest.slice(0, 3)} ${rest.slice(3, 6)}-${rest.slice(6)}`;
-      else formatted += `${rest.slice(0, 3)} ${rest.slice(3, 6)}-${rest.slice(6, 8)}-${rest.slice(8, 10)}`;
+      if (rest.length <= 3) formatted += ' ' + rest;
+      else if (rest.length <= 6) formatted += ` ${rest.slice(0, 3)} ${rest.slice(3)}`;
+      else if (rest.length <= 8) formatted += ` ${rest.slice(0, 3)} ${rest.slice(3, 6)}-${rest.slice(6)}`;
+      else formatted += ` ${rest.slice(0, 3)} ${rest.slice(3, 6)}-${rest.slice(6, 8)}-${rest.slice(8, 10)}`;
     }
     setPhone(formatted);
   }
@@ -94,8 +94,8 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.container}>
-          <Text style={styles.title}>Создать аккаунт</Text>
-          <Text style={styles.subtitle}>Заполните данные для персональных рекомендаций</Text>
+          <Text style={styles.title}>Расскажите о себе</Text>
+          <Text style={styles.subtitle}>Это поможет подобрать лучшие предложения</Text>
 
           <View style={styles.field}>
             <Text style={styles.label}>Имя</Text>
@@ -135,14 +135,14 @@ export default function RegisterScreen() {
 
           <View style={styles.field}>
             <Text style={styles.label}>Пол</Text>
-            <View style={styles.segmentRow}>
+            <View style={styles.genderRow}>
               {GENDERS.map((g) => (
                 <TouchableOpacity
                   key={g.value}
-                  style={[styles.segment, gender === g.value && styles.segmentActive]}
+                  style={[styles.genderBtn, gender === g.value && styles.genderBtnActive]}
                   onPress={() => setGender(g.value)}
                 >
-                  <Text style={[styles.segmentText, gender === g.value && styles.segmentTextActive]}>
+                  <Text style={[styles.genderBtnText, gender === g.value && styles.genderBtnTextActive]}>
                     {g.label}
                   </Text>
                 </TouchableOpacity>
@@ -210,7 +210,9 @@ export default function RegisterScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.loginLink} onPress={() => router.push('/(onboarding)/login')}>
-            <Text style={styles.loginLinkText}>Уже есть аккаунт? <Text style={styles.loginLinkBold}>Войти</Text></Text>
+            <Text style={styles.loginLinkText}>
+              Уже есть аккаунт? <Text style={styles.loginLinkBold}>Войти</Text>
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -219,7 +221,7 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, backgroundColor: colors.card },
   scroll: {
     flexGrow: 1,
     alignItems: Platform.OS === 'web' ? 'center' : undefined,
@@ -229,11 +231,12 @@ const styles = StyleSheet.create({
     maxWidth: WEB_MAX_WIDTH,
     padding: spacing.xl,
     paddingTop: 60,
+    backgroundColor: colors.card,
   },
-  title: { fontSize: 26, fontWeight: '800', color: colors.textPrimary, marginBottom: 8 },
-  subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 32 },
-  field: { marginBottom: 20 },
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 8 },
+  title: { fontSize: 24, fontWeight: '800', color: colors.textPrimary, marginBottom: 4, letterSpacing: -0.4 },
+  subtitle: { fontSize: 13, color: colors.textMuted, marginBottom: 22 },
+  field: { marginBottom: 14 },
+  label: { fontSize: 13, fontWeight: '700', color: colors.textSecondary, marginBottom: 6 },
   input: {
     backgroundColor: colors.card,
     borderRadius: radii.md,
@@ -246,22 +249,22 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
   },
-  inputShort: { width: 120 },
-  segmentRow: { flexDirection: 'row', gap: 8 },
-  segment: {
+  inputShort: { width: 180 },
+  genderRow: { flexDirection: 'row', gap: 8 },
+  genderBtn: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderRadius: radii.md,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.card,
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 44,
     justifyContent: 'center',
   },
-  segmentActive: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
-  segmentText: { fontSize: 13, color: colors.textSecondary, fontWeight: '500' },
-  segmentTextActive: { color: colors.primary, fontWeight: '700' },
+  genderBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  genderBtnText: { fontSize: 13, color: colors.textSecondary, fontWeight: '700' },
+  genderBtnTextActive: { color: '#fff' },
   citySelected: { fontSize: 15, color: colors.textPrimary },
   cityPlaceholder: { fontSize: 15, color: colors.textMuted },
   cityList: {
@@ -292,7 +295,7 @@ const styles = StyleSheet.create({
   errorLink: { fontSize: 13, color: colors.primary, fontWeight: '700' },
   btn: {
     backgroundColor: colors.primary,
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 8,
@@ -300,7 +303,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnDisabled: { opacity: 0.45 },
-  btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   loginLink: { alignItems: 'center', paddingVertical: 16 },
   loginLinkText: { fontSize: 14, color: colors.textSecondary },
   loginLinkBold: { color: colors.primary, fontWeight: '700' },

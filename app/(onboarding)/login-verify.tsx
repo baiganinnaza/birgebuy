@@ -7,6 +7,25 @@ import { useRouter } from 'expo-router';
 import { useUserStore } from '../../src/store/userStore';
 import { firebaseAuth } from '../../src/lib/firebase';
 import { colors, radii, spacing, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
+
+// ── Persistent reCAPTCHA anchor ────────────────────────────────────────────
+// Created once at module level, never removed from the DOM.
+// reCAPTCHA's internal timers keep referencing this element even after
+// signInWithPhoneNumber resolves — removing it causes "Cannot read ... null".
+let _rcAnchor: HTMLDivElement | null = null;
+function getRcAnchor(): HTMLDivElement {
+  if (typeof document === 'undefined') return null as any;
+  if (!_rcAnchor || !document.body.contains(_rcAnchor)) {
+    _rcAnchor = document.createElement('div');
+    _rcAnchor.style.cssText =
+      'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    document.body.appendChild(_rcAnchor);
+  }
+  return _rcAnchor;
+}
+
+const CODE_LETTER_SPACING = 10;
 
 export default function LoginVerifyScreen() {
   const router = useRouter();
@@ -18,38 +37,36 @@ export default function LoginVerifyScreen() {
   const [error, setError] = useState('');
   const confirmationRef = useRef<any>(null);
 
-  const phoneForFirebase = '+' + profile.phone.replace(/\D/g, '');
-
   useEffect(() => {
     sendCode();
   }, []);
+
+  const phoneForFirebase = '+' + profile.phone.replace(/\D/g, '');
 
   async function sendCode() {
     setSending(true);
     setError('');
     try {
       const { RecaptchaVerifier, signInWithPhoneNumber } = await import('firebase/auth');
-      const anchor = document.createElement('div');
-      document.body.appendChild(anchor);
-      const verifier = new RecaptchaVerifier(firebaseAuth, anchor, {
-        size: 'invisible',
-      });
+      const anchor = getRcAnchor();
+      const verifier = new RecaptchaVerifier(firebaseAuth, anchor, { size: 'invisible' });
       const confirmation = await signInWithPhoneNumber(firebaseAuth, phoneForFirebase, verifier);
       confirmationRef.current = confirmation;
-      verifier.clear();
-      anchor.remove();
+      // Clear the widget from the anchor (safe here — work is done).
+      // The anchor itself stays in the DOM forever so reCAPTCHA timers don't crash.
+      try { verifier.clear(); } catch {}
       setSent(true);
     } catch (e: any) {
       console.error('[Firebase login-verify error]', e?.code, e?.message);
-      const code: string = e?.code ?? '';
-      if (code === 'auth/operation-not-allowed') {
+      const errCode: string = e?.code ?? '';
+      if (errCode === 'auth/operation-not-allowed') {
         setError('Phone Auth не включён в Firebase Console.');
-      } else if (code === 'auth/too-many-requests') {
+      } else if (errCode === 'auth/too-many-requests') {
         setError('Слишком много попыток. Подождите несколько минут.');
-      } else if (code === 'auth/unauthorized-domain') {
+      } else if (errCode === 'auth/unauthorized-domain') {
         setError('Домен не авторизован в Firebase Console.');
       } else {
-        setError(`Ошибка отправки SMS: ${code || e?.message || 'неизвестно'}`);
+        setError(`Ошибка отправки SMS: ${errCode || e?.message || 'неизвестно'}`);
       }
     } finally {
       setSending(false);
@@ -75,7 +92,7 @@ export default function LoginVerifyScreen() {
     <View style={styles.screen}>
       <View style={styles.container}>
         <View style={styles.icon}>
-          <Text style={styles.emoji}>🔐</Text>
+          <Emoji name="lockKey" size={48} />
         </View>
 
         <Text style={styles.title}>Подтверждение входа</Text>
@@ -102,17 +119,16 @@ export default function LoginVerifyScreen() {
             maxLength={6}
             placeholder="• • • • • •"
             placeholderTextColor={colors.textMuted}
-            textAlign="center"
             autoFocus
             editable={!loading}
           />
         )}
 
-        {error ? (
+        {!!error && (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{error}</Text>
           </View>
-        ) : null}
+        )}
 
         {!sending && (
           <TouchableOpacity
@@ -135,7 +151,6 @@ export default function LoginVerifyScreen() {
             <Text style={styles.resendText}>Отправить код повторно</Text>
           </TouchableOpacity>
         )}
-
       </View>
     </View>
   );
@@ -159,15 +174,14 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xl,
   },
-  emoji: { fontSize: 48 },
   title: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: 'Spectral_700Bold',
     color: colors.textPrimary,
     textAlign: 'center',
     marginBottom: 8,
@@ -180,6 +194,7 @@ const styles = StyleSheet.create({
   },
   sendingText: { fontSize: 14, color: colors.textSecondary },
   subtitle: {
+    fontFamily: 'GolosText_400Regular',
     fontSize: 14,
     color: colors.textSecondary,
     textAlign: 'center',
@@ -192,12 +207,14 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.primary,
     paddingVertical: 16,
+    paddingLeft: CODE_LETTER_SPACING,
     fontSize: 32,
     fontWeight: '800',
     color: colors.textPrimary,
     width: '100%',
     marginBottom: 24,
-    letterSpacing: 14,
+    letterSpacing: CODE_LETTER_SPACING,
+    textAlign: 'center',
   },
   errorBox: {
     backgroundColor: '#FEE2E2',
@@ -217,8 +234,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnDisabled: { opacity: 0.45 },
-  btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  btnText: { color: '#fff', fontSize: 17, fontFamily: 'GolosText_600SemiBold' },
   resendBtn: { marginTop: 16, paddingVertical: 8 },
-  resendText: { fontSize: 14, color: colors.primary, fontWeight: '600' },
-  recaptcha: { position: 'absolute', bottom: 0, left: 0, width: 1, height: 1, opacity: 0 },
+  resendText: { fontSize: 14, color: colors.primary, fontFamily: 'GolosText_600SemiBold' },
 });

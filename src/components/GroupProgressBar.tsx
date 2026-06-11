@@ -79,12 +79,12 @@ const styles = StyleSheet.create({
   },
   track: {
     backgroundColor: colors.border,
-    borderRadius: radii.full,
+    borderRadius: radii.xs,
     overflow: 'hidden',
   },
   fill: {
     backgroundColor: colors.primary,
-    borderRadius: radii.full,
+    borderRadius: radii.xs,
   },
   fillComplete: {
     backgroundColor: colors.accent,

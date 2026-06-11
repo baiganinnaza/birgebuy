@@ -4,11 +4,28 @@ import {
   StyleSheet, Platform, ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { ArrowRight } from 'lucide-react-native';
 import { useUserStore } from '../../src/store/userStore';
 import { firebaseAuth } from '../../src/lib/firebase';
-import { colors, radii, spacing, WEB_MAX_WIDTH } from '../../src/theme';
+import { colors, radii, spacing, typography, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
+
+// Persistent reCAPTCHA anchor — never removed from DOM (prevents recaptcha timer crashes)
+let _rcAnchor: HTMLDivElement | null = null;
+function getRcAnchor(): HTMLDivElement {
+  if (typeof document === 'undefined') return null as any;
+  if (!_rcAnchor || !document.body.contains(_rcAnchor)) {
+    _rcAnchor = document.createElement('div');
+    _rcAnchor.style.cssText =
+      'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    document.body.appendChild(_rcAnchor);
+  }
+  return _rcAnchor;
+}
 
 type Step = 'send' | 'verify';
+
+const CODE_LETTER_SPACING = 10;
 
 export default function SimVerifyScreen() {
   const router = useRouter();
@@ -19,37 +36,27 @@ export default function SimVerifyScreen() {
   const [error, setError] = useState('');
   const confirmationRef = useRef<any>(null);
 
-  const phoneForFirebase = '+' + profile.phone.replace(/\D/g, '');
+  const phone = profile.phone || '';
 
   async function handleSendCode() {
     setLoading(true);
     setError('');
     try {
       const { RecaptchaVerifier, signInWithPhoneNumber } = await import('firebase/auth');
-      const anchor = document.createElement('div');
-      document.body.appendChild(anchor);
-      const verifier = new RecaptchaVerifier(firebaseAuth, anchor, {
-        size: 'invisible',
-      });
+      const anchor = getRcAnchor();
+      const verifier = new RecaptchaVerifier(firebaseAuth, anchor, { size: 'invisible' });
+      const phoneForFirebase = '+' + phone.replace(/\D/g, '');
       const confirmation = await signInWithPhoneNumber(firebaseAuth, phoneForFirebase, verifier);
       confirmationRef.current = confirmation;
-      verifier.clear();
-      anchor.remove();
+      try { verifier.clear(); } catch {}
       setStep('verify');
     } catch (e: any) {
-      console.error('[Firebase Phone Auth error]', e?.code, e?.message);
-      const code: string = e?.code ?? '';
-      if (code === 'auth/operation-not-allowed') {
-        setError('Phone Auth не включён в Firebase Console. Перейдите: Authentication → Sign-in method → Phone → включить.');
-      } else if (code === 'auth/invalid-phone-number') {
-        setError('Неверный формат номера. Убедитесь что номер начинается с +7.');
-      } else if (code === 'auth/too-many-requests') {
-        setError('Слишком много попыток. Подождите несколько минут.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setError('Домен не авторизован. Добавьте localhost в Firebase Console → Authentication → Settings → Authorized domains.');
-      } else {
-        setError(`Ошибка: ${code || e?.message || 'неизвестно'}`);
-      }
+      const errCode: string = e?.code ?? '';
+      if (errCode === 'auth/operation-not-allowed')    setError('Phone Auth не включён в Firebase Console.');
+      else if (errCode === 'auth/invalid-phone-number') setError('Неверный формат номера. Должен начинаться с +7.');
+      else if (errCode === 'auth/too-many-requests')    setError('Слишком много попыток. Подождите несколько минут.');
+      else if (errCode === 'auth/unauthorized-domain')  setError('Домен не авторизован в Firebase Console.');
+      else setError(`Ошибка: ${errCode || e?.message || 'неизвестно'}`);
     } finally {
       setLoading(false);
     }
@@ -71,19 +78,29 @@ export default function SimVerifyScreen() {
     }
   }
 
+  const ctaDisabled = loading || (step === 'verify' && code.length < 6);
+
   return (
     <View style={styles.screen}>
       <View style={styles.container}>
-        <View style={styles.icon}>
-          <Text style={styles.emoji}>📲</Text>
+
+        <View style={styles.iconWrap}>
+          <Emoji name="phone" size={36} />
         </View>
 
-        <Text style={styles.title}>Верификация номера</Text>
-        <Text style={styles.subtitle}>
-          {step === 'send'
-            ? `Отправим SMS с кодом подтверждения на номер\n${profile.phone}`
-            : 'Введите 6-значный код из SMS'}
-        </Text>
+        <Text style={styles.title}>Подтверждение номера</Text>
+
+        {step === 'send' ? (
+          <Text style={styles.subtitle}>
+            Отправим SMS с кодом на{'\n'}
+            <Text style={styles.phone}>{phone}</Text>
+          </Text>
+        ) : (
+          <Text style={styles.subtitle}>
+            Код отправлен на{'\n'}
+            <Text style={styles.phone}>{phone}</Text>
+          </Text>
+        )}
 
         {step === 'verify' && (
           <TextInput
@@ -94,31 +111,34 @@ export default function SimVerifyScreen() {
             maxLength={6}
             placeholder="• • • • • •"
             placeholderTextColor={colors.textMuted}
-            textAlign="center"
             autoFocus
           />
         )}
 
-        {error ? (
+        {!!error && (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{error}</Text>
           </View>
-        ) : null}
+        )}
+
+        <View style={styles.spacer} />
 
         <TouchableOpacity
-          style={[
-            styles.btn,
-            (loading || (step === 'verify' && code.length < 6)) && styles.btnDisabled,
-          ]}
+          style={[styles.btn, ctaDisabled && styles.btnDisabled]}
           onPress={step === 'send' ? handleSendCode : handleVerifyCode}
-          disabled={loading || (step === 'verify' && code.length < 6)}
+          disabled={ctaDisabled}
+          activeOpacity={0.82}
         >
-          {loading
-            ? <ActivityIndicator color="#fff" />
-            : <Text style={styles.btnText}>
-                {step === 'send' ? 'Отправить код' : 'Подтвердить'}
+          {loading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <View style={styles.btnInner}>
+              <Text style={styles.btnText}>
+                {step === 'send' ? 'Получить код' : 'Подтвердить'}
               </Text>
-          }
+              <ArrowRight size={18} color="#fff" strokeWidth={2.5} />
+            </View>
+          )}
         </TouchableOpacity>
 
         {step === 'verify' && !loading && (
@@ -130,12 +150,9 @@ export default function SimVerifyScreen() {
           </TouchableOpacity>
         )}
 
-        <View style={styles.infoBox}>
-          <Text style={styles.infoText}>
-            🔒 Верификация номера защищает групповые покупки от фейковых аккаунтов.
-            {'\n'}В продакшене — прямая интеграция с оператором через eSIM.
-          </Text>
-        </View>
+        <Text style={styles.hint}>
+          Номер используется только для защиты аккаунта
+        </Text>
 
       </View>
     </View>
@@ -156,72 +173,74 @@ const styles = StyleSheet.create({
     paddingTop: 80,
     alignItems: 'center',
   },
-  icon: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.primaryLight,
+  iconWrap: {
+    width: 80,
+    height: 80,
+    borderRadius: radii.xl,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: 24,
   },
-  emoji: { fontSize: 48 },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: colors.textPrimary,
+    ...typography.h1,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 12,
   },
   subtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
+    ...typography.bodyMuted,
     textAlign: 'center',
-    marginBottom: 32,
-    lineHeight: 22,
+    lineHeight: 24,
+    marginBottom: 28,
+  },
+  phone: {
+    fontFamily: 'GolosText_600SemiBold',
+    color: colors.textPrimary,
   },
   codeInput: {
     backgroundColor: colors.card,
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     borderWidth: 2,
     borderColor: colors.primary,
     paddingVertical: 16,
-    fontSize: 32,
-    fontWeight: '800',
+    paddingLeft: CODE_LETTER_SPACING,
+    fontSize: 28,
+    fontWeight: '700',
     color: colors.textPrimary,
     width: '100%',
-    marginBottom: 24,
-    letterSpacing: 14,
+    marginBottom: 14,
+    letterSpacing: CODE_LETTER_SPACING,
+    textAlign: 'center',
   },
   errorBox: {
     backgroundColor: '#FEE2E2',
     borderRadius: radii.md,
     padding: 12,
-    marginBottom: 16,
+    marginBottom: 14,
     width: '100%',
   },
-  errorText: { fontSize: 13, color: colors.danger },
+  errorText: { ...typography.caption, color: colors.danger },
+  spacer: { flex: 1 },
   btn: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
     paddingVertical: 16,
     alignItems: 'center',
-    width: '100%',
-    minHeight: 52,
     justifyContent: 'center',
+    width: '100%',
+    minHeight: 54,
+    marginBottom: 4,
   },
   btnDisabled: { opacity: 0.45 },
-  btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  resendBtn: { marginTop: 16, paddingVertical: 8 },
-  resendText: { fontSize: 14, color: colors.primary, fontWeight: '600' },
-  infoBox: {
-    backgroundColor: colors.primaryLight,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    width: '100%',
-    marginTop: 'auto',
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  btnText: { fontFamily: 'GolosText_600SemiBold', fontSize: 16, color: '#fff' },
+  resendBtn: { marginTop: 14, paddingVertical: 8 },
+  resendText: { fontFamily: 'GolosText_500Medium', fontSize: 14, color: colors.primary },
+  hint: {
+    ...typography.caption,
+    textAlign: 'center',
+    marginTop: 16,
     marginBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
   },
-  infoText: { fontSize: 12, color: colors.primary, lineHeight: 18 },
-  recaptcha: { position: 'absolute', bottom: 0, left: 0, width: 1, height: 1, opacity: 0 },
 });

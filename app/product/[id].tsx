@@ -7,21 +7,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { PRODUCTS } from '../../src/data/products';
 import { useGroupStore } from '../../src/store/groupStore';
 import { getCurrentPrice, getPriceLadder, formatKZT } from '../../src/logic/pricing';
-import { GroupProgressBar } from '../../src/components/GroupProgressBar';
 import { colors, radii, shadow, spacing, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
 
 const SCREEN_W = Math.min(Dimensions.get('window').width, WEB_MAX_WIDTH);
-
-const MARKETPLACE_COLORS: Record<string, string> = {
-  AliExpress: colors.aliexpress,
-  Amazon: colors.amazon,
-  Temu: colors.temu,
-  eBay: colors.ebay,
-  Zalando: colors.zalando,
-  ASOS: colors.asos,
-  Taobao: colors.taobao,
-  Pinduoduo: colors.pinduoduo,
-};
 
 function useCountdown(deadline: string) {
   const [text, setText] = useState('');
@@ -66,7 +55,6 @@ export default function ProductScreen() {
   const participants = group?.currentParticipants ?? 0;
   const pr = getCurrentPrice(product, participants);
   const ladder = getPriceLadder(product);
-  const mpColor = MARKETPLACE_COLORS[product.marketplace] ?? '#888';
 
   const totalGroupSavings = pr.savingsKZT > 0 && group
     ? pr.savingsKZT * group.currentParticipants
@@ -79,59 +67,57 @@ export default function ProductScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          {/* Product image */}
-          <View style={styles.galleryWrap}>
+          {/* Hero image */}
+          <View style={styles.hero}>
             <Image
               source={{ uri: product.image }}
-              style={styles.mainImage}
+              style={styles.heroImage}
               resizeMode="cover"
             />
-            <View style={[styles.marketplaceBadge, { backgroundColor: mpColor }]}>
-              <Text style={styles.marketplaceText}>{product.marketplace}</Text>
+            <View style={styles.heroTopbar}>
+              <TouchableOpacity style={styles.iconBtn} onPress={() => router.back()}>
+                <Text style={styles.iconBtnText}>←</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.iconBtn}>
+                <Emoji name="bookmark" size={20} />
+              </TouchableOpacity>
             </View>
           </View>
 
           <View style={styles.body}>
-            {/* Title + original */}
+            {/* Title */}
             <Text style={styles.title}>{product.title}</Text>
             <Text style={styles.titleOriginal}>{product.titleOriginal}</Text>
 
-            {/* Rating + orders */}
+            {/* Rating */}
             <View style={styles.ratingRow}>
-              <Text style={styles.rating}>⭐ {product.rating}</Text>
+              <Emoji name="star" size={14} />
+              <Text style={styles.ratingValue}>{product.rating}</Text>
+              <Text style={styles.ratingDot}>·</Text>
               <Text style={styles.ratingCount}>{formatCount(product.reviewCount)} отзывов</Text>
-              <Text style={styles.sep}>·</Text>
-              <Text style={styles.orders}>{formatCount(product.ordersCount)} заказов</Text>
+              <Text style={styles.ratingDot}>·</Text>
+              <Text style={styles.ratingCount}>{formatCount(product.ordersCount)} заказов</Text>
             </View>
 
-            {/* Description */}
-            <Text style={styles.description}>{product.description}</Text>
-
             {/* Price ladder */}
-            <Text style={styles.sectionTitle}>Лестница скидок</Text>
             <View style={styles.ladder}>
+              <Text style={styles.sectionTitle}>Лестница цен</Text>
               {ladder.map((step, i) => {
                 const isActive = participants >= step.minParticipants &&
                   (i === ladder.length - 1 || participants < ladder[i + 1].minParticipants);
-                const isOfficial = i > 0 && product.groupDiscount[i - 1]?.isOfficial;
                 return (
-                  <View key={i} style={[styles.ladderStep, isActive && styles.ladderStepActive]}>
-                    <View style={styles.ladderLeft}>
-                      <Text style={[styles.ladderLabel, isActive && styles.ladderLabelActive]}>
-                        {step.label}
-                      </Text>
-                      {isOfficial && (
-                        <View style={styles.officialChip}>
-                          <Text style={styles.officialText}>✓ офиц.</Text>
-                        </View>
-                      )}
-                    </View>
-                    <View style={styles.ladderRight}>
+                  <View key={i} style={[styles.ladderRow, isActive && styles.ladderRowActive]}>
+                    <Text style={[styles.ladderWho, isActive && styles.ladderWhoActive]}>
+                      {step.label}
+                    </Text>
+                    <View style={styles.ladderPriceWrap}>
                       <Text style={[styles.ladderPrice, isActive && styles.ladderPriceActive]}>
                         {formatKZT(step.price)}
                       </Text>
                       {step.discountPercent > 0 && (
-                        <Text style={styles.ladderDiscount}>−{step.discountPercent}%</Text>
+                        <View style={styles.ladderDisc}>
+                          <Text style={styles.ladderDiscText}>−{step.discountPercent}%</Text>
+                        </View>
                       )}
                     </View>
                   </View>
@@ -141,71 +127,60 @@ export default function ProductScreen() {
 
             {/* Group block */}
             {group && (
-              <View style={styles.groupBlock}>
-                <Text style={styles.sectionTitle}>Активная группа</Text>
-                <GroupProgressBar current={group.currentParticipants} min={group.minParticipants} />
-                <View style={styles.groupMeta}>
-                  <Text style={styles.groupDeadline}>⏱ Осталось: {countdown}</Text>
-                  {group.participantsCity && (
-                    <Text style={styles.groupCity}>📍 {group.participantsCity}</Text>
-                  )}
-                </View>
-                <View style={styles.savingsBox}>
-                  <View style={styles.savingsRow}>
-                    <Text style={styles.savingsLabel}>Цена за 1 шт сейчас</Text>
-                    <Text style={styles.savingsValue}>{formatKZT(pr.currentGroupPrice)}</Text>
+              <View style={styles.groupCard}>
+                <View style={styles.groupHead}>
+                  <Text style={styles.sectionTitle}>Активная группа</Text>
+                  <View style={styles.liveBadge}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.liveText}>
+                      {group.currentParticipants} / {group.minParticipants}
+                    </Text>
                   </View>
-                  {pr.nextTier && (
-                    <View style={styles.savingsRow}>
-                      <Text style={styles.savingsLabel}>При {pr.nextTier.minParticipants}+ участниках</Text>
-                      <Text style={[styles.savingsValue, { color: colors.accent }]}>
-                        {formatKZT(Math.round(product.priceKZT * (1 - pr.nextTier.discountPercent / 100) / 10) * 10)}
-                      </Text>
-                    </View>
-                  )}
-                  {pr.savingsKZT > 0 && (
-                    <View style={styles.savingsRow}>
-                      <Text style={styles.savingsLabel}>Ваша экономия</Text>
-                      <Text style={[styles.savingsValue, { color: colors.accent, fontWeight: '700' }]}>
-                        {formatKZT(pr.savingsKZT)} / шт
-                      </Text>
-                    </View>
-                  )}
-                  {totalGroupSavings > 0 && (
-                    <View style={[styles.savingsRow, styles.totalSavingsRow]}>
-                      <Text style={styles.totalSavingsLabel}>
-                        💰 Вся группа ({group.currentParticipants} чел) экономит
-                      </Text>
-                      <Text style={styles.totalSavingsValue}>
-                        {formatKZT(totalGroupSavings)}
-                      </Text>
-                    </View>
-                  )}
                 </View>
+                <View style={styles.metaRow}>
+                  <Text style={styles.metaKey}>Осталось</Text>
+                  <Text style={styles.metaVal}>{countdown}</Text>
+                </View>
+                {group.participantsCity && (
+                  <View style={styles.metaRow}>
+                    <Text style={styles.metaKey}>Город</Text>
+                    <Text style={styles.metaVal}>{group.participantsCity}</Text>
+                  </View>
+                )}
+                <View style={styles.metaRow}>
+                  <Text style={styles.metaKey}>Ваша цена</Text>
+                  <Text style={styles.metaVal}>{formatKZT(pr.currentGroupPrice)}</Text>
+                </View>
+                {pr.savingsKZT > 0 && (
+                  <View style={[styles.metaRow, styles.metaRowSavings]}>
+                    <Text style={styles.metaKey}>Экономия</Text>
+                    <Text style={styles.metaValSavings}>{formatKZT(pr.savingsKZT)}</Text>
+                  </View>
+                )}
               </View>
             )}
 
-            {/* Open on marketplace */}
+            {/* Marketplace link */}
             <TouchableOpacity
-              style={[styles.mpBtn, { borderColor: mpColor }]}
+              style={styles.mpBtn}
               onPress={() => Linking.openURL(product.originalUrl)}
             >
-              <Text style={[styles.mpBtnText, { color: mpColor }]}>
+              <Text style={styles.mpBtnText}>
                 Открыть на {product.marketplace} ↗
               </Text>
             </TouchableOpacity>
 
             {/* Payment */}
-            <View style={styles.paymentBlock}>
+            <View style={styles.pay}>
               <Text style={styles.sectionTitle}>Оплата</Text>
-              <View style={styles.paymentRow}>
+              <View style={styles.payRow}>
                 {['Kaspi', 'Halyk', 'Карта'].map((p) => (
-                  <View key={p} style={styles.paymentChip}>
-                    <Text style={styles.paymentText}>{p}</Text>
+                  <View key={p} style={styles.payChip}>
+                    <Text style={styles.payChipText}>{p}</Text>
                   </View>
                 ))}
               </View>
-              <Text style={styles.paymentNote}>Средства списываются только после сбора всей партии</Text>
+              <Text style={styles.payNote}>Средства списываются только после сбора всей партии</Text>
             </View>
           </View>
         </View>
@@ -220,16 +195,14 @@ export default function ProductScreen() {
             disabled={!group}
           >
             <Text style={styles.btnPrimaryText}>
-              {group
-                ? `Присоединиться · ${formatKZT(pr.currentGroupPrice)}`
-                : 'Нет активной группы'}
+              {group ? 'Присоединиться к группе' : 'Нет активной группы'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.btnSecondary}
+            style={styles.btnGhost}
             onPress={() => Linking.openURL(product.originalUrl)}
           >
-            <Text style={styles.btnSecondaryText}>Купить отдельно за {formatKZT(product.priceKZT)}</Text>
+            <Text style={styles.btnGhostText}>Купить отдельно за {formatKZT(product.priceKZT)}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -249,102 +222,160 @@ const styles = StyleSheet.create({
     paddingBottom: 140,
   },
   container: { width: '100%', maxWidth: WEB_MAX_WIDTH },
-  galleryWrap: { position: 'relative' },
-  mainImage: { width: '100%', height: 280 },
-  marketplaceBadge: {
-    position: 'absolute',
-    top: 16,
-    left: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radii.full,
+
+  hero: {
+    position: 'relative',
+    backgroundColor: colors.primaryLight,
   },
-  marketplaceText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  heroImage: { width: '100%', height: 240 },
+  heroTopbar: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    right: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconBtnText: { fontSize: 16 },
+
   body: { padding: spacing.lg },
-  title: { fontSize: 20, fontWeight: '800', color: colors.textPrimary, marginBottom: 4, lineHeight: 28 },
-  titleOriginal: { fontSize: 11, color: colors.textMuted, marginBottom: 10 },
-  ratingRow: { flexDirection: 'row', gap: 6, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' },
-  rating: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
-  ratingCount: { fontSize: 12, color: colors.textSecondary },
-  sep: { fontSize: 12, color: colors.textMuted },
-  orders: { fontSize: 12, color: colors.textSecondary },
-  description: { fontSize: 14, color: colors.textSecondary, lineHeight: 22, marginBottom: 20 },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary, marginBottom: 12 },
-  ladder: { gap: 8, marginBottom: 20 },
-  ladderStep: {
+
+  title: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginBottom: 4,
+    lineHeight: 28,
+    letterSpacing: -0.3,
+  },
+  titleOriginal: {
+    fontSize: 11,
+    color: colors.textMuted,
+    marginBottom: 12,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 20,
+    flexWrap: 'wrap',
+  },
+  ratingStar: { fontSize: 14 },
+  ratingValue: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  ratingDot: { fontSize: 13, color: colors.textMuted },
+  ratingCount: { fontSize: 13, color: colors.textSecondary },
+
+  ladder: { marginBottom: 4 },
+  sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, marginBottom: 10 },
+  ladderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.card,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderRadius: radii.md,
-    padding: 12,
     borderWidth: 1.5,
     borderColor: colors.border,
+    backgroundColor: colors.card,
+    marginBottom: 6,
   },
-  ladderStepActive: {
-    backgroundColor: colors.primaryLight,
+  ladderRowActive: {
     borderColor: colors.primary,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 0,
   },
-  ladderLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ladderRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ladderLabel: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-  ladderLabelActive: { color: colors.primary },
-  officialChip: {
-    backgroundColor: '#FFF7ED',
-    borderRadius: radii.full,
+  ladderWho: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  ladderWhoActive: { color: colors.primary },
+  ladderPriceWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ladderPrice: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
+  ladderPriceActive: { color: colors.primary },
+  ladderDisc: {
+    backgroundColor: colors.accentLight,
+    borderRadius: radii.xs,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: '#F97316',
   },
-  officialText: { fontSize: 9, fontWeight: '700', color: '#EA580C' },
-  ladderPrice: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  ladderPriceActive: { color: colors.primary },
-  ladderDiscount: { fontSize: 12, color: colors.accent, fontWeight: '700' },
-  groupBlock: {
+  ladderDiscText: { fontSize: 11, fontWeight: '800', color: colors.accent },
+
+  groupCard: {
+    marginTop: 18,
+    marginBottom: 18,
+    borderRadius: radii.md,
     backgroundColor: colors.card,
-    borderRadius: radii.lg,
+    borderWidth: 1.5,
+    borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: 16,
     ...shadow.card,
   },
-  groupMeta: { flexDirection: 'row', gap: 16, marginTop: 10, marginBottom: 12 },
-  groupDeadline: { fontSize: 12, color: colors.textSecondary },
-  groupCity: { fontSize: 12, color: colors.textSecondary },
-  savingsBox: { gap: 8, marginTop: 4 },
-  savingsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  savingsLabel: { fontSize: 13, color: colors.textSecondary, flex: 1 },
-  savingsValue: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  totalSavingsRow: {
-    backgroundColor: colors.accentLight,
-    borderRadius: radii.sm,
-    padding: 10,
-    marginTop: 4,
-    flexWrap: 'wrap',
-    gap: 4,
+  groupHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
   },
-  totalSavingsLabel: { fontSize: 12, color: colors.accent, fontWeight: '600', flex: 1 },
-  totalSavingsValue: { fontSize: 16, fontWeight: '800', color: colors.accent },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.accentLight,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radii.xs,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+  },
+  liveText: { fontSize: 11, fontWeight: '800', color: colors.accent },
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  metaRowSavings: { borderBottomWidth: 0 },
+  metaKey: { fontSize: 13, color: colors.textSecondary },
+  metaVal: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  metaValSavings: { fontSize: 13, fontWeight: '700', color: colors.accent },
+
   mpBtn: {
     borderRadius: radii.md,
     borderWidth: 1.5,
+    borderColor: colors.border,
     paddingVertical: 12,
     alignItems: 'center',
     marginBottom: 20,
   },
-  mpBtnText: { fontSize: 14, fontWeight: '700' },
-  paymentBlock: { marginBottom: 20 },
-  paymentRow: { flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
-  paymentChip: {
+  mpBtnText: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+
+  pay: { marginBottom: 20 },
+  payRow: { flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
+  payChip: {
     backgroundColor: colors.card,
-    borderRadius: radii.full,
+    borderRadius: radii.sm,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
-  paymentText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-  paymentNote: { fontSize: 12, color: colors.textMuted },
+  payChipText: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
+  payNote: { fontSize: 12, color: colors.textMuted },
+
   bottomBar: {
     position: 'absolute',
     bottom: 0,
@@ -361,21 +392,22 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: WEB_MAX_WIDTH,
     paddingHorizontal: spacing.lg,
-    gap: 10,
+    gap: 8,
   },
   btnPrimary: {
     backgroundColor: colors.primary,
-    borderRadius: radii.lg,
-    paddingVertical: 14,
+    borderRadius: radii.md,
+    paddingVertical: 16,
     alignItems: 'center',
   },
   btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  btnSecondary: {
+  btnGhost: {
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     paddingVertical: 11,
     alignItems: 'center',
+    backgroundColor: colors.card,
   },
-  btnSecondaryText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  btnGhostText: { color: colors.textPrimary, fontSize: 13, fontWeight: '700' },
 });

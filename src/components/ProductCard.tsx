@@ -3,8 +3,7 @@ import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScoredProduct } from '../logic/recommendations';
 import { getCurrentPrice, formatKZT } from '../logic/pricing';
-import { GroupProgressBar } from './GroupProgressBar';
-import { colors, radii, shadow } from '../theme';
+import { colors, radii, shadow, spacing } from '../theme';
 
 const MARKETPLACE_COLORS: Record<string, string> = {
   AliExpress: colors.aliexpress,
@@ -17,27 +16,18 @@ const MARKETPLACE_COLORS: Record<string, string> = {
   Pinduoduo: colors.pinduoduo,
 };
 
-function formatCount(n: number): string {
-  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(0)}K`;
-  return String(n);
-}
-
 interface ProductCardProps {
   item: ScoredProduct;
 }
 
 export function ProductCard({ item }: ProductCardProps) {
   const router = useRouter();
-  const { product, group, reasonLabel } = item;
+  const { product, group } = item;
   const participants = group?.currentParticipants ?? 0;
   const priceResult = getCurrentPrice(product, participants);
 
-  const maxDiscount = product.groupDiscount.reduce(
-    (max, t) => Math.max(max, t.discountPercent),
-    0
-  );
-  const hasOfficialTier = product.groupDiscount.some((t) => t.isOfficial);
+  const isComplete = group ? group.currentParticipants >= group.minParticipants : false;
+  const remaining = group ? group.minParticipants - group.currentParticipants : 0;
 
   return (
     <TouchableOpacity
@@ -51,53 +41,47 @@ export function ProductCard({ item }: ProductCardProps) {
           style={styles.image}
           resizeMode="cover"
         />
-        <View style={[styles.marketplaceBadge, { backgroundColor: MARKETPLACE_COLORS[product.marketplace] ?? '#888' }]}>
-          <Text style={styles.marketplaceText}>{product.marketplace}</Text>
+        <View style={[styles.srcTag, { backgroundColor: MARKETPLACE_COLORS[product.marketplace] ?? '#888' }]}>
+          <Text style={styles.srcTagText}>{product.marketplace}</Text>
         </View>
-        {maxDiscount >= 30 && (
-          <View style={styles.hotBadge}>
-            <Text style={styles.hotText}>🔥 −{maxDiscount}%</Text>
-          </View>
-        )}
       </View>
 
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={2}>{product.title}</Text>
 
-        <View style={styles.metaRow}>
-          <Text style={styles.rating}>⭐ {product.rating}</Text>
-          <Text style={styles.reviewCount}>{formatCount(product.reviewCount)} отзывов</Text>
-          <Text style={styles.dot}>·</Text>
-          <Text style={styles.orders}>{formatCount(product.ordersCount)} заказов</Text>
-        </View>
-
         <View style={styles.priceRow}>
-          <Text style={styles.strikePrice}>{formatKZT(priceResult.individualPrice)}</Text>
-          <Text style={styles.groupPrice}>{formatKZT(priceResult.currentGroupPrice)}</Text>
+          <Text style={styles.priceOld}>{formatKZT(priceResult.individualPrice)}</Text>
+          <Text style={styles.priceNew}>{formatKZT(priceResult.currentGroupPrice)}</Text>
           {priceResult.savingsPercent > 0 && (
-            <View style={[styles.discountBadge, hasOfficialTier && styles.discountBadgeOfficial]}>
-              <Text style={[styles.discountText, hasOfficialTier && styles.discountTextOfficial]}>
-                −{priceResult.savingsPercent}%{hasOfficialTier ? ' ✓' : ''}
-              </Text>
+            <View style={styles.discountBadge}>
+              <Text style={styles.discountText}>−{priceResult.savingsPercent}%</Text>
             </View>
           )}
         </View>
 
         {group && (
-          <View style={styles.progressWrap}>
-            <GroupProgressBar
-              current={group.currentParticipants}
-              min={group.minParticipants}
-              height={6}
-            />
-          </View>
+          <>
+            <View style={styles.progressRow}>
+              <Text style={styles.progressLabel}>
+                {group.currentParticipants} / {group.minParticipants}
+              </Text>
+              {isComplete ? (
+                <Text style={styles.stateComplete}>Собрано</Text>
+              ) : (
+                <Text style={styles.stateMore}>ещё {remaining}</Text>
+              )}
+            </View>
+            <View style={[styles.progressTrack, isComplete && styles.progressTrackFull]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  isComplete && styles.progressFillComplete,
+                  { width: `${Math.min(group.currentParticipants / group.minParticipants, 1) * 100}%` as any },
+                ]}
+              />
+            </View>
+          </>
         )}
-
-        {reasonLabel ? (
-          <View style={styles.reasonBadge}>
-            <Text style={styles.reasonText}>💡 {reasonLabel}</Text>
-          </View>
-        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -106,128 +90,106 @@ export function ProductCard({ item }: ProductCardProps) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    marginBottom: 12,
+    borderRadius: radii.md,
+    marginBottom: 14,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
     ...shadow.card,
   },
   imageWrap: {
     position: 'relative',
+    backgroundColor: colors.primaryLight,
   },
   image: {
     width: '100%',
-    height: 160,
+    height: 150,
   },
-  marketplaceBadge: {
+  srcTag: {
     position: 'absolute',
-    top: 8,
-    left: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.full,
+    top: 10,
+    left: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radii.xs,
   },
-  marketplaceText: {
+  srcTagText: {
     color: '#fff',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  hotBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: radii.full,
-  },
-  hotText: {
-    color: '#fff',
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
   },
   body: {
-    padding: 12,
+    padding: 14,
   },
   title: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     color: colors.textPrimary,
-    marginBottom: 5,
-    lineHeight: 20,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 8,
-    flexWrap: 'wrap',
-  },
-  rating: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  reviewCount: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  dot: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  orders: {
-    fontSize: 11,
-    color: colors.textMuted,
+    marginBottom: 10,
+    lineHeight: 22,
   },
   priceRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    alignItems: 'baseline',
+    gap: 8,
+    marginBottom: 10,
     flexWrap: 'wrap',
-    marginBottom: 8,
   },
-  strikePrice: {
-    fontSize: 12,
-    color: colors.strikethrough,
+  priceOld: {
+    fontSize: 13,
+    color: colors.textMuted,
     textDecorationLine: 'line-through',
   },
-  groupPrice: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.accent,
+  priceNew: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.textPrimary,
   },
   discountBadge: {
     backgroundColor: colors.accentLight,
-    borderRadius: radii.full,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  discountBadgeOfficial: {
-    backgroundColor: '#FFF7ED',
-    borderWidth: 1,
-    borderColor: '#F97316',
+    borderRadius: radii.xs,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
   discountText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colors.accent,
   },
-  discountTextOfficial: {
-    color: '#EA580C',
+  progressRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
   },
-  progressWrap: {
-    marginBottom: 8,
+  progressLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
-  reasonBadge: {
-    backgroundColor: colors.primaryLight,
-    borderRadius: radii.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginTop: 2,
+  stateComplete: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.accent,
   },
-  reasonText: {
-    fontSize: 11,
+  stateMore: {
+    fontSize: 12,
+    fontWeight: '800',
     color: colors.primary,
-    fontWeight: '500',
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: radii.xs,
+    backgroundColor: colors.border,
+    overflow: 'hidden',
+  },
+  progressTrackFull: {},
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: radii.xs,
+  },
+  progressFillComplete: {
+    backgroundColor: colors.accent,
   },
 });

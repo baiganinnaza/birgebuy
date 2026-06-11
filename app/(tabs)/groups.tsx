@@ -7,8 +7,8 @@ import { useRouter } from 'expo-router';
 import { useGroupStore } from '../../src/store/groupStore';
 import { PRODUCTS } from '../../src/data/products';
 import { getCurrentPrice, formatKZT } from '../../src/logic/pricing';
-import { GroupProgressBar } from '../../src/components/GroupProgressBar';
 import { colors, radii, shadow, spacing, WEB_MAX_WIDTH } from '../../src/theme';
+import { Emoji } from '../../src/components/Emoji';
 
 function useCountdown(deadline: string) {
   const [text, setText] = useState('');
@@ -38,25 +38,42 @@ function GroupCard({ groupId }: { groupId: string }) {
   if (!product) return null;
   const pr = getCurrentPrice(product, group.currentParticipants);
 
+  const isComplete = group.currentParticipants >= group.minParticipants;
+  const remaining = group.minParticipants - group.currentParticipants;
+  const ratio = Math.min(group.currentParticipants / group.minParticipants, 1);
+
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={styles.gcard}
       onPress={() => router.push(`/group/${group.id}`)}
       activeOpacity={0.85}
     >
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle} numberOfLines={2}>{product.title}</Text>
-        {group.joinedByUser && (
-          <View style={styles.joinedBadge}><Text style={styles.joinedText}>✓ Вступил</Text></View>
+      <Text style={styles.gcardTitle} numberOfLines={2}>{product.title}</Text>
+      <View style={styles.gcardMeta}>
+        <Text style={styles.gcardMembers}>{group.currentParticipants} / {group.minParticipants} участников</Text>
+        {isComplete ? (
+          <Text style={styles.gcardSlotsDone}>Собрано!</Text>
+        ) : (
+          <Text style={styles.gcardSlots}>ещё {remaining}</Text>
         )}
       </View>
-      <GroupProgressBar
-        current={group.currentParticipants}
-        min={group.minParticipants}
-      />
-      <View style={styles.cardFooter}>
-        <Text style={styles.price}>{formatKZT(pr.currentGroupPrice)}</Text>
-        <Text style={styles.timer}>⏱ {countdown}</Text>
+      <View style={styles.progressTrack}>
+        <View
+          style={[
+            styles.progressFill,
+            isComplete && styles.progressFillComplete,
+            { width: `${ratio * 100}%` as any },
+          ]}
+        />
+      </View>
+      <View style={styles.gcardBottom}>
+        <Text style={styles.gcardPrice}>{formatKZT(pr.currentGroupPrice)}</Text>
+        {!isComplete && (
+          <View style={styles.gcardTimerRow}>
+            <Emoji name="clock" size={13} />
+            <Text style={styles.gcardTimer}>{countdown}</Text>
+          </View>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -71,32 +88,37 @@ export default function GroupsScreen() {
 
   return (
     <View style={styles.screen}>
+      <View style={styles.topbar}>
+        <Text style={styles.topbarTitle}>Групповые покупки</Text>
+      </View>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          <Text style={styles.pageTitle}>Групповые покупки</Text>
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>МОИ ГРУППЫ</Text>
+            {myGroups.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Emoji name="bags" size={40} style={styles.emptyEmoji} />
+                <Text style={styles.emptyTitle}>Вы ещё не вступили ни в одну группу</Text>
+                <Text style={styles.emptySub}>Перейдите в ленту и найдите выгодный товар</Text>
+                <TouchableOpacity
+                  style={styles.emptyBtn}
+                  onPress={() => router.push('/(tabs)/feed')}
+                >
+                  <Text style={styles.emptyBtnText}>Перейти в ленту</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              myGroups.map((g) => <GroupCard key={g.id} groupId={g.id} />)
+            )}
+          </View>
 
-          <Text style={styles.sectionTitle}>Мои группы</Text>
-          {myGroups.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyEmoji}>🛍️</Text>
-              <Text style={styles.emptyTitle}>Вы ещё не вступили ни в одну группу</Text>
-              <Text style={styles.emptyText}>Перейдите в ленту и найдите выгодный товар</Text>
-              <TouchableOpacity
-                style={styles.ctaBtn}
-                onPress={() => router.push('/(tabs)/feed')}
-              >
-                <Text style={styles.ctaBtnText}>Перейти в ленту</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            myGroups.map((g) => <GroupCard key={g.id} groupId={g.id} />)
-          )}
-
-          <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Активные группы</Text>
-          {activeGroups.map((g) => <GroupCard key={g.id} groupId={g.id} />)}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>АКТИВНЫЕ ГРУППЫ</Text>
+            {activeGroups.map((g) => <GroupCard key={g.id} groupId={g.id} />)}
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -109,6 +131,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     alignItems: Platform.OS === 'web' ? 'center' : undefined,
   },
+  topbar: {
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingTop: Platform.OS === 'web' ? 8 : 52,
+    paddingBottom: 14,
+    paddingHorizontal: spacing.lg,
+    alignItems: Platform.OS === 'web' ? 'center' : undefined,
+    width: '100%',
+  },
+  topbarTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    width: '100%',
+    maxWidth: WEB_MAX_WIDTH,
+  },
   scroll: {
     flexGrow: 1,
     alignItems: Platform.OS === 'web' ? 'center' : undefined,
@@ -117,75 +156,84 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     maxWidth: WEB_MAX_WIDTH,
+  },
+  section: {
     paddingHorizontal: spacing.lg,
+    paddingTop: 14,
   },
-  pageTitle: {
-    fontSize: 24,
+  sectionLabel: {
+    fontSize: 11,
     fontWeight: '800',
-    color: colors.textPrimary,
-    paddingTop: Platform.OS === 'web' ? 24 : 60,
-    marginBottom: 20,
+    letterSpacing: 0.8,
+    color: colors.textMuted,
+    marginBottom: 10,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginBottom: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  card: {
+  gcard: {
     backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    marginBottom: 12,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    padding: 14,
+    marginBottom: 10,
     ...shadow.card,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-    gap: 8,
-  },
-  cardTitle: {
-    flex: 1,
+  gcardTitle: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: colors.textPrimary,
+    marginBottom: 8,
     lineHeight: 20,
   },
-  joinedBadge: {
-    backgroundColor: colors.accentLight,
-    borderRadius: radii.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  joinedText: { fontSize: 11, color: colors.accent, fontWeight: '700' },
-  cardFooter: {
+  gcardMeta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
-  },
-  price: { fontSize: 15, fontWeight: '700', color: colors.accent },
-  timer: { fontSize: 12, color: colors.textSecondary },
-  empty: {
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    padding: spacing.xl,
     alignItems: 'center',
-    gap: 8,
-    ...shadow.card,
+    marginBottom: 6,
   },
-  emptyEmoji: { fontSize: 40 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  emptyText: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
-  ctaBtn: {
+  gcardMembers: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
+  gcardSlots: { fontSize: 12, fontWeight: '800', color: colors.primary },
+  gcardSlotsDone: { fontSize: 12, fontWeight: '800', color: colors.accent },
+  progressTrack: {
+    height: 6,
+    borderRadius: radii.xs,
+    backgroundColor: colors.border,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  progressFill: {
+    height: '100%',
     backgroundColor: colors.primary,
-    borderRadius: radii.lg,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    marginTop: 8,
+    borderRadius: radii.xs,
   },
-  ctaBtnText: { color: '#fff', fontWeight: '700' },
+  progressFillComplete: {
+    backgroundColor: colors.accent,
+  },
+  gcardBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  gcardPrice: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+  gcardTimerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  gcardTimer: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
+
+  emptyCard: {
+    backgroundColor: colors.card,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    padding: 24,
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  emptyEmoji: { fontSize: 36, marginBottom: 10 },
+  emptyTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, textAlign: 'center', marginBottom: 4 },
+  emptySub: { fontSize: 12, color: colors.textMuted, textAlign: 'center', marginBottom: 14 },
+  emptyBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+  },
+  emptyBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
 });
